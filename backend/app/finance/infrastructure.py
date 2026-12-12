@@ -254,3 +254,17 @@ def finance_transaction(
                 text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             )
         yield PostgresFinanceRepository(db)
+
+
+def notification_members(pair_id: UUID) -> tuple[UUID, ...]:
+    with get_session_factory("finance").begin() as db:
+        row = db.execute(
+            text("SELECT user_a_id, user_b_id FROM financial_pairs WHERE id = :pair"),
+            {"pair": pair_id},
+        ).one_or_none()
+        return (row.user_a_id, row.user_b_id) if row is not None else ()
+
+
+def is_pair_member(pair_id: UUID, actor: UUID) -> bool:
+    with finance_transaction() as repository:
+        return repository.pair(pair_id, actor) is not None
