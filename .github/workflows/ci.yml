@@ -1,0 +1,41 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: ./.venv/bin/python
+          - os: windows-latest
+            python: ./.venv/Scripts/python.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Create virtual environment
+        run: python -m venv .venv
+      - name: Install pinned dependencies
+        run: ${{ matrix.python }} -m pip install -r backend/requirements.lock
+      - name: Check installed dependencies
+        run: ${{ matrix.python }} -m pip check
+      - name: Lint Python
+        run: ${{ matrix.python }} -m ruff check backend
+      - name: Run tests
+        run: ${{ matrix.python }} -m pytest
