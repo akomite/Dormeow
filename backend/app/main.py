@@ -1,7 +1,9 @@
 from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response, status
 from pydantic import BaseModel, ConfigDict
+
+from backend.app.shared.infrastructure.readiness import databases_ready
 
 app = FastAPI(title="Dormeow API", version="0.1.0")
 
@@ -9,15 +11,19 @@ app = FastAPI(title="Dormeow API", version="0.1.0")
 class Health(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    status: Literal["ok"]
+    status: Literal["ok", "unavailable"]
 
 
 @app.get(
     "/health",
     tags=["System"],
     operation_id="health",
-    response_description="The HTTP process is responding",
+    response_description="All three databases are available",
+    responses={503: {"model": Health, "description": "Database readiness check failed"}},
 )
-async def health() -> Health:
-    """Bootstrap liveness check. Database readiness checks are planned for PR-03."""
+def health(response: Response) -> Health:
+    """Check connectivity to the AUTH, FINANCE, and QUOTES databases."""
+    if not databases_ready():
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return Health(status="unavailable")
     return Health(status="ok")

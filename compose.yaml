@@ -1,0 +1,70 @@
+x-runtime-environment: &runtime-environment
+  DORMEOW_DB_HOST: db
+  AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
+  FINANCE_DB_PASSWORD: ${FINANCE_DB_PASSWORD:?Set FINANCE_DB_PASSWORD in .env}
+  QUOTES_DB_PASSWORD: ${QUOTES_DB_PASSWORD:?Set QUOTES_DB_PASSWORD in .env}
+
+x-migration-environment: &migration-environment
+  DORMEOW_DB_HOST: db
+  AUTH_MIGRATION_PASSWORD: ${AUTH_MIGRATION_PASSWORD:?Set AUTH_MIGRATION_PASSWORD in .env}
+  FINANCE_MIGRATION_PASSWORD: ${FINANCE_MIGRATION_PASSWORD:?Set FINANCE_MIGRATION_PASSWORD in .env}
+  QUOTES_MIGRATION_PASSWORD: ${QUOTES_MIGRATION_PASSWORD:?Set QUOTES_MIGRATION_PASSWORD in .env}
+
+x-backend-image: &backend-image
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      <<: [*runtime-environment, *migration-environment]
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/10-init-databases.sh:/docker-entrypoint-initdb.d/10-init-databases.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *backend-image
+    environment: *migration-environment
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - sh
+      - -ec
+      - |
+        for module in auth finance quotes; do
+          alembic -n "$$module" upgrade head
+        done
+
+  backend:
+    <<: *backend-image
+    restart: unless-stopped
+    environment: *runtime-environment
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${DORMEOW_HTTP_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=10).close()"
+      interval: 5s
+      timeout: 12s
+      retries: 10
+
+volumes:
+  postgres-data:
