@@ -30,6 +30,7 @@ from backend.app.auth.domain import Account as DomainAccount
 from backend.app.auth.domain import Profile as DomainProfile
 from backend.app.auth.infrastructure import get_auth_service
 from backend.app.auth.rate_limit import Limit, RateLimited
+from backend.app.shared.api_error import ApiError
 
 logger = logging.getLogger(__name__)
 MOSCOW = ZoneInfo("Europe/Moscow")
@@ -46,6 +47,17 @@ REQUEST_FIELDS = {
     "building",
     "apartment",
     "user_id",
+    "pair_id",
+    "operation_id",
+    "counterparty_id",
+    "direction",
+    "amount",
+    "reason",
+    "expected_version",
+    "expected_balance",
+    "limit",
+    "cursor",
+    "Idempotency-Key",
 }
 
 
@@ -170,6 +182,11 @@ ERRORS = {
     "PROFILE_REQUIRED": (403, "A complete profile is required."),
     "RESOURCE_NOT_FOUND": (404, "Resource not found."),
     "LOGIN_TAKEN": (409, "This login is already in use."),
+    "FINANCE_STATE_CHANGED": (409, "The pair state has changed."),
+    "ZERO_BALANCE": (409, "The balance is zero."),
+    "OPERATION_NOT_CANCELLABLE": (409, "This operation cannot be cancelled."),
+    "IDEMPOTENCY_CONFLICT": (409, "The key was already used for a different command."),
+    "CURSOR_STALE": (409, "The history has changed. Start pagination again."),
     "VALIDATION_ERROR": (422, "Invalid request."),
     "RATE_LIMITED": (429, "Too many requests."),
     "INTERNAL_ERROR": (500, "An internal error occurred."),
@@ -228,8 +245,8 @@ class AuthRoute(APIRoute):
                 return error_response(
                     error.code, request_id, details={"retry_after": error.retry_after}
                 )
-            except AuthError as error:
-                details = None
+            except ApiError as error:
+                details = error.details
                 if error.code == "VALIDATION_ERROR":
                     details = {
                         "fields": [{"path": error.field_name, "code": "invalid_value"}]
@@ -238,7 +255,7 @@ class AuthRoute(APIRoute):
             except (OperationalError, DatabaseTimeout):
                 return error_response("SERVICE_UNAVAILABLE", request_id)
             except Exception:
-                logger.error("AUTH request failed; request_id=%s", request_id)
+                logger.error("API request failed; request_id=%s", request_id)
                 return error_response("INTERNAL_ERROR", request_id)
 
             response.headers.update(CACHE_HEADERS)

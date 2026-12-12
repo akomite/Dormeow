@@ -8,11 +8,13 @@ from pydantic import BaseModel, ConfigDict
 from backend.app.auth.lifecycle import auth_lifespan
 from backend.app.auth.presentation import AVATAR_PATH, profiles_router
 from backend.app.auth.presentation import router as auth_router
+from backend.app.finance.presentation import router as finance_router
 from backend.app.shared.infrastructure.readiness import databases_ready
 
 app = FastAPI(title="Dormeow API", version="0.1.0", lifespan=auth_lifespan)
 app.include_router(auth_router)
 app.include_router(profiles_router)
+app.include_router(finance_router)
 app.mount(
     AVATAR_PATH,
     StaticFiles(directory=Path(__file__).parent / "auth" / "avatars"),

@@ -15,7 +15,13 @@ from sqlalchemy import RowMapping, text
 from sqlalchemy.orm import Session
 
 from backend.app.auth.application import AuthService, Credentials
-from backend.app.auth.domain import Account, Profile, SessionState, UserSummary
+from backend.app.auth.domain import (
+    Account,
+    DirectoryUser,
+    Profile,
+    SessionState,
+    UserSummary,
+)
 from backend.app.shared.infrastructure.database import get_session_factory
 
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -203,6 +209,17 @@ class PostgresAuthRepository:
             row["building"],
             row["apartment"],
         )
+
+    def directory(self, ids: list[UUID]) -> dict[UUID, DirectoryUser]:
+        rows = self.db.execute(
+            text("""
+            SELECT u.id, u.login, p.display_name, p.avatar_key
+            FROM users AS u JOIN profiles AS p ON p.user_id = u.id
+            WHERE u.id = ANY(:ids) AND u.status = 'ACTIVE'
+        """),
+            {"ids": ids},
+        ).mappings()
+        return {row["id"]: DirectoryUser(**row) for row in rows}
 
     def session(self, token_hash: str, now: datetime) -> SessionState | None:
         row = (
