@@ -10,6 +10,7 @@ from backend.app.auth.domain import (
     SESSION_RETENTION,
     Account,
     AuthError,
+    DirectoryUser,
     Profile,
     SessionState,
     UserSummary,
@@ -46,6 +47,7 @@ class Repository(Protocol):
         self, user_id: UUID, profile: Profile, *, keep_avatar: bool
     ) -> Profile: ...
     def users(self) -> list[UserSummary]: ...
+    def directory(self, ids: list[UUID]) -> dict[UUID, DirectoryUser]: ...
     def user_profile(self, user_id: UUID) -> tuple[Account, Profile] | None: ...
     def create_session(
         self, user_id: UUID, token_hash: str, now: datetime, expires_at: datetime
@@ -134,6 +136,9 @@ class AuthService:
         token_hash = self.tokens.digest(token) if token else None
         if token_hash is None:
             raise AuthError("AUTH_REQUIRED")
+        return self.session_by_hash(token_hash)
+
+    def session_by_hash(self, token_hash: str) -> SessionState:
         with self.transaction() as repository:
             session = repository.session(token_hash, self.clock())
         if session is None:
@@ -173,6 +178,10 @@ class AuthService:
         self.require_complete(session)
         with self.transaction() as repository:
             return repository.users()
+
+    def directory(self, ids: list[UUID]) -> dict[UUID, DirectoryUser]:
+        with self.transaction() as repository:
+            return repository.directory(ids)
 
     def user_profile(
         self, session: SessionState, user_id: UUID

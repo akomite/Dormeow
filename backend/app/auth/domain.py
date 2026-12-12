@@ -4,6 +4,8 @@ from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
+from backend.app.shared.api_error import ApiError
+
 LOGIN_PATTERN = r"^[A-Za-z0-9_-]+$"
 PASSWORD_PATTERN = r"^[A-Za-zА-Яа-яЁё0-9!-/:-@\[-`{-~]+$"
 SESSION_LIFETIME = timedelta(days=30)
@@ -16,11 +18,8 @@ PHONE_PATTERN = re.compile(
 AccountStatus = Literal["PENDING", "ACTIVE"]
 
 
-class AuthError(Exception):
-    def __init__(self, code: str, *, field_name: str | None = None) -> None:
-        super().__init__(code)
-        self.code = code
-        self.field_name = field_name
+class AuthError(ApiError):
+    pass
 
 
 def normalize_login(login: str) -> str:
@@ -93,6 +92,11 @@ class UserSummary:
     id: UUID
     display_name: str
     avatar_key: str
+
+
+@dataclass(frozen=True)
+class DirectoryUser(UserSummary):
+    login: str
 
 
 @dataclass(frozen=True)

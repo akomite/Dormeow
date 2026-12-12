@@ -74,7 +74,7 @@ class Stack:
             except HTTPError as error:
                 with error:
                     last_response = error.code, json.load(error)
-            except (URLError, TimeoutError) as error:
+            except (URLError, OSError) as error:
                 last_response = str(error)
             if last_response == (expected_status, expected_body):
                 return
