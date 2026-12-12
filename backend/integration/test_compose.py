@@ -40,19 +40,22 @@ class Stack:
                 self.environment.pop(line.split("=", 1)[0], None)
         self.environment["DORMEOW_HTTP_PORT"] = "0"
 
-    def compose(self, *arguments: str) -> str:
+    def compose(
+        self, *arguments: str, input_text: str | None = None, expected_exit: int = 0,
+    ) -> str:
         result = subprocess.run(
             ["docker", "compose", "--env-file", ".env.example", "-p", self.project, *arguments],
             cwd=ROOT,
             env=self.environment,
+            input=input_text,
             capture_output=True,
             text=True,
             encoding="utf-8",
             errors="replace",
             timeout=600,
         )
-        assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
-        return result.stdout.strip()
+        assert result.returncode == expected_exit, f"{result.stdout}\n{result.stderr}"
+        return (result.stdout if expected_exit == 0 else result.stderr).strip()
 
     def sql(self, database: str, sql: str) -> str:
         return self.compose(

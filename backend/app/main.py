@@ -3,9 +3,12 @@ from typing import Literal
 from fastapi import FastAPI, Response, status
 from pydantic import BaseModel, ConfigDict
 
+from backend.app.auth.lifecycle import auth_lifespan
+from backend.app.auth.presentation import router as auth_router
 from backend.app.shared.infrastructure.readiness import databases_ready
 
-app = FastAPI(title="Dormeow API", version="0.1.0")
+app = FastAPI(title="Dormeow API", version="0.1.0", lifespan=auth_lifespan)
+app.include_router(auth_router)
 
 
 class Health(BaseModel):

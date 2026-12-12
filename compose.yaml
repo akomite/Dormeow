@@ -50,7 +50,11 @@ services:
   backend:
     <<: *backend-image
     restart: unless-stopped
-    environment: *runtime-environment
+    environment:
+      <<: *runtime-environment
+      AUTH_ALLOWED_ORIGIN: ${AUTH_ALLOWED_ORIGIN:-http://127.0.0.1:8000}
+      AUTH_CSRF_SECRET: ${AUTH_CSRF_SECRET:-}
+      AUTH_LOGIN_IP_LIMIT: ${AUTH_LOGIN_IP_LIMIT:-30}
     depends_on:
       migrate:
         condition: service_completed_successfully

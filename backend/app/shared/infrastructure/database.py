@@ -32,6 +32,7 @@ def database_url(module: Module, *, migration: bool = False) -> URL:
 def get_engine(module: Module) -> Engine:
     return create_engine(
         database_url(module),
+        hide_parameters=True,
         pool_pre_ping=True,
         pool_timeout=2,
         connect_args={"connect_timeout": 2},
