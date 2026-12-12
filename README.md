@@ -142,3 +142,27 @@ docker compose exec backend python -m backend.app.auth.cli reset-password --admi
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -v backend/integration/test_auth.py
 ```
+
+## Профили и каталог
+
+| Метод и путь | Доступ и ответ |
+|---|---|
+| `PUT /api/v1/profiles/me` | `ACTIVE` с действующей сессией, `Origin` и `X-CSRF-Token`. Возвращает сохранённый `Profile` |
+| `GET /api/v1/avatars` | `ACTIVE`, включая аккаунт без профиля. Возвращает ключи и URL готовых файлов |
+| `GET /api/v1/users` | `ACTIVE` с профилем. Каждый элемент содержит `id`, `display_name` и `avatar_key` |
+| `GET /api/v1/users/{user_id}` | `ACTIVE` с профилем. Возвращает доступный `Profile` по UUID |
+
+PUT целиком заменяет профиль. Передавайте `display_name`, `phone` и `bank_name`
+при каждом запросе. Телефон с префиксом `+7` или `8` нормализуется до
+`+7XXXXXXXXXX`. Корпус и квартира хранятся отдельными строками, поэтому
+`2А` и `0512` сохраняются без преобразований. Опущенные и пустые адресные
+поля очищаются. Чтобы при редактировании сохранить текущий аватар, опустите
+`avatar_key`. После сохранения `GET /api/v1/auth/me` возвращает актуальный
+профиль и `profile_completed: true`.
+
+Временный каталог включает две нейтральные пиктограммы `cat_01` и `cat_02`.
+При создании по умолчанию выбирается `cat_01`. Файлы доступны по URL из
+каталога. Окончательный визуальный набор подлежит утверждению.
+
+Для интеграционных проверок профилей на отдельном Compose-проекте выполните
+`python -m pytest -v backend/integration/test_profiles.py` через Python из venv.
