@@ -41,8 +41,10 @@ queue = PairQueue()
 router = APIRouter(prefix="/api/v1/finance", tags=["FINANCE"], route_class=AuthRoute)
 
 
-def finance_service(auth: Auth) -> FinanceService:
-    return FinanceService(auth, finance_transaction, queue)
+def finance_service(request: Request, auth: Auth) -> FinanceService:
+    return FinanceService(
+        auth, finance_transaction, queue, request.app.state.finance_connections.publish
+    )
 
 
 Finance = Annotated[FinanceService, Depends(finance_service)]
