@@ -3,8 +3,11 @@ name = "dormeow-backend"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic==1.18.3",
     "fastapi==0.128.0",
+    "psycopg[binary]==3.3.2",
     "pydantic==2.12.5",
+    "SQLAlchemy==2.0.46",
     "uvicorn==0.40.0",
 ]
 
