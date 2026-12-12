@@ -12,6 +12,7 @@ from backend.app.auth.domain import (
     AuthError,
     Profile,
     SessionState,
+    UserSummary,
     normalize_login,
     validate_password,
 )
@@ -41,6 +42,11 @@ class Repository(Protocol):
     def credentials(self, login: str) -> Credentials | None: ...
     def lock_accounts(self, *ids: UUID) -> dict[UUID, Credentials]: ...
     def profile(self, account: Account) -> Profile | None: ...
+    def replace_profile(
+        self, user_id: UUID, profile: Profile, *, keep_avatar: bool
+    ) -> Profile: ...
+    def users(self) -> list[UserSummary]: ...
+    def user_profile(self, user_id: UUID) -> tuple[Account, Profile] | None: ...
     def create_session(
         self, user_id: UUID, token_hash: str, now: datetime, expires_at: datetime
     ) -> None: ...
@@ -138,6 +144,45 @@ class AuthService:
         with self.transaction() as repository:
             if not repository.revoke_session(session.token_hash, self.clock()):
                 raise AuthError("AUTH_REQUIRED")
+
+    @staticmethod
+    def require_active(session: SessionState) -> None:
+        if session.account.status != "ACTIVE":
+            raise AuthError("ACCOUNT_PENDING")
+
+    def require_complete(self, session: SessionState) -> None:
+        self.require_active(session)
+        if session.profile is None:
+            raise AuthError("PROFILE_REQUIRED")
+
+    def replace_profile(
+        self, session: SessionState, profile: Profile, *, keep_avatar: bool
+    ) -> Profile:
+        self.require_active(session)
+        with self.transaction() as repository:
+            repository.lock_accounts(session.account.id)
+            current = repository.session(session.token_hash, self.clock())
+            if current is None or current.account.id != session.account.id:
+                raise AuthError("AUTH_REQUIRED")
+            self.require_active(current)
+            return repository.replace_profile(
+                current.account.id, profile, keep_avatar=keep_avatar
+            )
+
+    def users(self, session: SessionState) -> list[UserSummary]:
+        self.require_complete(session)
+        with self.transaction() as repository:
+            return repository.users()
+
+    def user_profile(
+        self, session: SessionState, user_id: UUID
+    ) -> tuple[Account, Profile]:
+        self.require_complete(session)
+        with self.transaction() as repository:
+            result = repository.user_profile(user_id)
+        if result is None:
+            raise AuthError("RESOURCE_NOT_FOUND")
+        return result
 
     def change_password(
         self,

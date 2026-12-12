@@ -17,6 +17,8 @@ from sqlalchemy.exc import TimeoutError as DatabaseTimeout
 from backend.app.auth.application import AuthService
 from backend.app.auth.csrf import CSRF_COOKIE, SESSION_COOKIE, AuthSettings
 from backend.app.auth.domain import (
+    AVATAR_KEYS,
+    DEFAULT_AVATAR,
     LOGIN_PATTERN,
     PASSWORD_PATTERN,
     SESSION_LIFETIME,
@@ -25,17 +27,25 @@ from backend.app.auth.domain import (
     SessionState,
 )
 from backend.app.auth.domain import Account as DomainAccount
+from backend.app.auth.domain import Profile as DomainProfile
 from backend.app.auth.infrastructure import get_auth_service
 from backend.app.auth.rate_limit import Limit, RateLimited
 
 logger = logging.getLogger(__name__)
 MOSCOW = ZoneInfo("Europe/Moscow")
-LOGIN_FIELDS = {
+REQUEST_FIELDS = {
     "login",
     "password",
     "password_confirmation",
     "old_password",
     "new_password",
+    "display_name",
+    "phone",
+    "bank_name",
+    "avatar_key",
+    "building",
+    "apartment",
+    "user_id",
 }
 
 
@@ -103,6 +113,30 @@ class Profile(AuthModel):
     building: Annotated[str, Field(max_length=20)] | None
     apartment: Annotated[str, Field(max_length=20)] | None
 
+    @classmethod
+    def from_profile(cls, account: DomainAccount, profile: DomainProfile) -> "Profile":
+        return cls(id=account.id, login=account.login, **asdict(profile))
+
+
+class ProfileInput(AuthModel):
+    display_name: Annotated[str, Field(min_length=1, max_length=50)]
+    phone: Annotated[str, Field(min_length=1, max_length=40)]
+    bank_name: Annotated[str, Field(min_length=1, max_length=100)]
+    avatar_key: Annotated[str, Field(max_length=64)] = DEFAULT_AVATAR
+    building: Annotated[str, Field(max_length=20)] | None = None
+    apartment: Annotated[str, Field(max_length=20)] | None = None
+
+
+class UserSummary(AuthModel):
+    id: UUID
+    display_name: Annotated[str, Field(min_length=1, max_length=50)]
+    avatar_key: Annotated[str, Field(max_length=64)]
+
+
+class Avatar(AuthModel):
+    key: str
+    url: str
+
 
 class Me(Account):
     profile_completed: bool
@@ -132,6 +166,9 @@ ERRORS = {
     "INVALID_CREDENTIALS": (401, "Invalid credentials."),
     "CSRF_INVALID": (403, "CSRF validation failed."),
     "ACCESS_DENIED": (403, "Access denied."),
+    "ACCOUNT_PENDING": (403, "Account approval is required."),
+    "PROFILE_REQUIRED": (403, "A complete profile is required."),
+    "RESOURCE_NOT_FOUND": (404, "Resource not found."),
     "LOGIN_TAKEN": (409, "This login is already in use."),
     "VALIDATION_ERROR": (422, "Invalid request."),
     "RATE_LIMITED": (429, "Too many requests."),
@@ -181,7 +218,7 @@ class AuthRoute(APIRoute):
                 for item in error.errors():
                     loc = item["loc"]
                     name = (
-                        loc[1] if len(loc) == 2 and loc[1] in LOGIN_FIELDS else "body"
+                        loc[1] if len(loc) == 2 and loc[1] in REQUEST_FIELDS else "body"
                     )
                     fields.append({"path": name, "code": item["type"]})
                 return error_response(
@@ -220,6 +257,8 @@ def errors(*statuses: int) -> dict[int, dict]:
 
 
 router = APIRouter(prefix="/api/v1/auth", tags=["AUTH"], route_class=AuthRoute)
+profiles_router = APIRouter(prefix="/api/v1", tags=["AUTH"], route_class=AuthRoute)
+AVATAR_PATH = "/assets/avatars"
 Auth = Annotated[AuthService, Depends(get_auth_service)]
 Cookie = Annotated[
     str | None,
@@ -276,9 +315,7 @@ def me_response(session: SessionState) -> Me:
         login=account.login,
         status=account.status,
         profile_completed=profile is not None,
-        profile=Profile(id=account.id, login=account.login, **asdict(profile))
-        if profile
-        else None,
+        profile=Profile.from_profile(account, profile) if profile else None,
         session_expires_at=session.expires_at.astimezone(MOSCOW),
     )
 
@@ -357,6 +394,42 @@ def login(request: Request, response: Response, data: Login, auth: Auth) -> Me:
 @router.get("/me", operation_id="me", responses=errors(401))
 def me(session: CurrentSession) -> Me:
     return me_response(session)
+
+
+@profiles_router.put(
+    "/profiles/me",
+    operation_id="putProfile",
+    responses=errors(401),
+    openapi_extra=CSRF_HEADER,
+)
+def put_profile(
+    request: Request, data: ProfileInput, auth: Auth, session: CurrentSession
+) -> Profile:
+    require_csrf(request)
+    profile = DomainProfile.from_input(**data.model_dump())
+    saved = auth.replace_profile(
+        session, profile, keep_avatar="avatar_key" not in data.model_fields_set
+    )
+    return Profile.from_profile(session.account, saved)
+
+
+@profiles_router.get("/users", operation_id="users", responses=errors(401))
+def users(auth: Auth, session: CurrentSession) -> list[UserSummary]:
+    return [UserSummary(**asdict(summary)) for summary in auth.users(session)]
+
+
+@profiles_router.get(
+    "/users/{user_id}", operation_id="user", responses=errors(401, 404)
+)
+def user(user_id: UUID, auth: Auth, session: CurrentSession) -> Profile:
+    account, profile = auth.user_profile(session, user_id)
+    return Profile.from_profile(account, profile)
+
+
+@profiles_router.get("/avatars", operation_id="avatars", responses=errors(401))
+def avatars(auth: Auth, session: CurrentSession) -> list[Avatar]:
+    auth.require_active(session)
+    return [Avatar(key=key, url=f"{AVATAR_PATH}/{key}.svg") for key in AVATAR_KEYS]
 
 
 @router.post(

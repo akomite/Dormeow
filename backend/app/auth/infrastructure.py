@@ -1,6 +1,7 @@
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import asdict
 from datetime import datetime
 from functools import lru_cache
 from hashlib import sha256
@@ -14,7 +15,7 @@ from sqlalchemy import RowMapping, text
 from sqlalchemy.orm import Session
 
 from backend.app.auth.application import AuthService, Credentials
-from backend.app.auth.domain import Account, Profile, SessionState
+from backend.app.auth.domain import Account, Profile, SessionState, UserSummary
 from backend.app.shared.infrastructure.database import get_session_factory
 
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -140,6 +141,67 @@ class PostgresAuthRepository:
                 "now": now,
                 "expires_at": expires_at,
             },
+        )
+
+    def replace_profile(
+        self, user_id: UUID, profile: Profile, *, keep_avatar: bool
+    ) -> Profile:
+        row = (
+            self.db.execute(
+                text("""
+                INSERT INTO profiles (user_id, display_name, phone, bank_name, avatar_key, building, apartment)
+                VALUES (:user_id, :display_name, :phone, :bank_name, :avatar_key, :building, :apartment)
+                ON CONFLICT (user_id) DO UPDATE SET
+                    display_name = EXCLUDED.display_name,
+                    phone = EXCLUDED.phone,
+                    bank_name = EXCLUDED.bank_name,
+                    avatar_key = CASE WHEN :keep_avatar THEN profiles.avatar_key ELSE EXCLUDED.avatar_key END,
+                    building = EXCLUDED.building,
+                    apartment = EXCLUDED.apartment,
+                    updated_at = clock_timestamp()
+                RETURNING display_name, phone, bank_name, avatar_key, building, apartment
+            """),
+                {"user_id": user_id, "keep_avatar": keep_avatar, **asdict(profile)},
+            )
+            .mappings()
+            .one()
+        )
+        return Profile(**row)
+
+    def users(self) -> list[UserSummary]:
+        rows = self.db.execute(
+            text("""
+            SELECT u.id, p.display_name, p.avatar_key
+            FROM users AS u JOIN profiles AS p ON p.user_id = u.id
+            WHERE u.status = 'ACTIVE'
+            ORDER BY u.id
+        """)
+        ).mappings()
+        return [UserSummary(**row) for row in rows]
+
+    def user_profile(self, user_id: UUID) -> tuple[Account, Profile] | None:
+        row = (
+            self.db.execute(
+                text("""
+                SELECT u.id, u.login, u.status, p.display_name, p.phone, p.bank_name,
+                       p.avatar_key, p.building, p.apartment
+                FROM users AS u JOIN profiles AS p ON p.user_id = u.id
+                WHERE u.id = :user_id AND u.status = 'ACTIVE'
+            """),
+                {"user_id": user_id},
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if row is None:
+            return None
+        return account_from_row(row), Profile(
+            row["display_name"],
+            row["phone"],
+            row["bank_name"],
+            row["avatar_key"],
+            row["building"],
+            row["apartment"],
         )
 
     def session(self, token_hash: str, now: datetime) -> SessionState | None:
