@@ -31,8 +31,9 @@ curl.exe -i http://127.0.0.1:8000/openapi.json
 ## Проверки PR-02
 
 Workflow [Backend CI](.github/workflows/ci.yml) запускается при push в `main`
-и при открытии или обновлении pull request в `main`. На Ubuntu и Windows он
-устанавливает зависимости из `backend/requirements.lock` под Python 3.12,
+и при открытии или обновлении pull request в `main`. Каждое задание на Ubuntu
+и Windows создаёт отдельное окружение `.venv` под Python 3.12. Через Python
+из этого окружения задание устанавливает зависимости из `backend/requirements.lock`,
 проверяет их совместимость через `pip check`, затем запускает Ruff и pytest.
 Ненулевой код любой команды приводит к сбою задания.
 
