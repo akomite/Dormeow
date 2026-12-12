@@ -86,6 +86,10 @@ class Stack:
 def stack():
     project = Stack()
     try:
+        project.compose(
+            "run", "--build", "--rm", "backend", "python", "-m",
+            "backend.app.quotes.cli", "init-new",
+        )
         project.compose("up", "-d", "--build", "--wait", "--wait-timeout", "120")
         project.assert_health(200, {"status": "ok"})
         yield project

@@ -8,6 +8,8 @@ RUN python -m pip install --no-cache-dir -r backend/requirements.lock \
     && python -m pip check
 
 RUN useradd --system --uid 10001 dormeow
+RUN install -d -o dormeow -m 0700 /var/lib/dormeow/quote-journal \
+    && touch /var/lib/dormeow/quote-journal/.volume
 COPY backend/__init__.py backend/__init__.py
 COPY backend/app backend/app
 COPY backend/migrations backend/migrations
