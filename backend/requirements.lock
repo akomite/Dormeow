@@ -16,6 +16,7 @@ pydantic==2.12.5
 pydantic-core==2.41.5
 pygments==2.19.2
 pytest==8.4.2
+ruff==0.15.0
 starlette==0.50.0
 typing-extensions==4.15.0
 typing-inspection==0.4.2
