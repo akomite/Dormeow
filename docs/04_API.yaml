@@ -1,0 +1,1431 @@
+openapi: 3.1.0
+info:
+  title: Dormeow REST API
+  version: 1.0.0
+  description: 'Контракт Dormeow v1.0. Основания: 01_SRS.md, 02_ARCHITECTURE.md, 03_DATA_MODEL.md и согласование
+    API. session = действующая сессия (включая PENDING), active = ACTIVE, complete = ACTIVE с заполненным профилем.
+    Администратор не имеет особых прикладных прав. Все ответы с личными данными и CSRF: Cache-Control: no-store.
+    JSON UTF-8; неизвестные поля отклоняются. Пароли не обрезаются; подтверждение проверяется сервером. Непустые
+    текстовые поля не могут состоять только из пробелов. Аватар по умолчанию при создании, при обновлении отсутствие
+    avatar_key сохраняет текущий. CSRF: предлагается подписанный токен, связанный с отдельной HttpOnly same-origin
+    cookie гостя либо текущей сессией; проверять Origin и токен на всех мутациях, включая login/register; после
+    входа получать новый токен. Cookie Secure при HTTPS, HTTP только localhost. Rate limits по SRS; 429 с Retry-After.
+    Ошибки локализуются frontend по code; details не содержат секретов. Для FINANCE_STATE_CHANGED details содержит
+    current_version и current_balance (строки относительно инициатора); VALIDATION_ERROR содержит fields (пути и
+    коды, без введённых значений). Чужая пара/операция возвращает 404. Баланс положителен, если должны текущему
+    пользователю; отрицателен, если должен он. Для погашения debtor_id/creditor_id обозначают фактическое направление
+    погашаемого долга, amount всегда положительная строка. Отменённые операции не выдаются. Идемпотентность: ключ
+    UUID, область инициатор+тип команды, хеш нормализованного тела и целевого ресурса; повтор успешной команды возвращает
+    тот же статус и неизменяемую квитанцию (operation_id,pair_id,version на момент commit), без повторного события;
+    другой payload 409. Проверка доступа до повтора, проверка идемпотентности до проверки устаревшей версии. Ошибки
+    ключ не резервируют. Курсор непрозрачный, привязан к пользователю, фильтру и порядку; операции newest-first
+    по sequence_no, при изменении версии 409 CURSOR_STALE, начать заново; архив newest-first по created_at,sequence_no;
+    пары по неизменяемому UUID. Пагинация keyset, null означает конец; архив не гарантирует снимок между страницами.
+    Клиент подтверждает погашение, отмену и удаление цитаты в UI; сервер повторно проверяет права и состояние. WS
+    описан в 04_WEBSOCKET.md. CLI не входит в REST. Технические уточнения (CSRF, курсоры, квитанции, коды) предложены
+    аналитиком; реализация и контрактные тесты ещё не выполнены.'
+servers:
+- url: /
+paths:
+  /health:
+    get:
+      operationId: health
+      tags:
+      - System
+      summary: Проверка готовности всех трёх БД без внутренних деталей
+      description: 'Доступ: public. Проверка готовности всех трёх БД без внутренних деталей'
+      security: []
+      responses:
+        '200':
+          description: Готов
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Не готов
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+      x-access: public
+  /api/v1/auth/csrf:
+    get:
+      operationId: csrf
+      tags:
+      - AUTH
+      summary: Получить токен CSRF, включая гостя
+      description: 'Доступ: public. Получить токен CSRF, включая гостя'
+      security: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Csrf'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: public
+  /api/v1/auth/register:
+    post:
+      operationId: register
+      tags:
+      - AUTH
+      summary: Создать PENDING; подтверждение пароля совпадает
+      description: 'Доступ: public. Создать PENDING; подтверждение пароля совпадает'
+      security: []
+      responses:
+        '201':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '403':
+          $ref: '#/components/responses/E403'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: public
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Register'
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      tags:
+      - AUTH
+      summary: Вход, включая PENDING; неверные данные INVALID_CREDENTIALS
+      description: 'Доступ: public. Вход, включая PENDING; неверные данные INVALID_CREDENTIALS'
+      security: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: Новая непрозрачная сессия; HttpOnly; SameSite=Lax; Secure при HTTPS; Max-Age=2592000;
+                Path=/; без Domain
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: public
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      tags:
+      - AUTH
+      summary: Отозвать текущую сессию и очистить cookie
+      description: 'Доступ: session. Отозвать текущую сессию и очистить cookie'
+      security:
+      - sessionCookie: []
+      responses:
+        '204':
+          description: Успех
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: session
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+  /api/v1/auth/me:
+    get:
+      operationId: me
+      tags:
+      - AUTH
+      summary: Статус и собственный профиль
+      description: 'Доступ: session. Статус и собственный профиль'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: session
+  /api/v1/auth/change-password:
+    post:
+      operationId: changePassword
+      tags:
+      - AUTH
+      summary: Проверить старый пароль, заменить хеш, отозвать все сессии
+      description: 'Доступ: session. Проверить старый пароль, заменить хеш, отозвать все сессии'
+      security:
+      - sessionCookie: []
+      responses:
+        '204':
+          description: Успех
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: session
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePassword'
+  /api/v1/profiles/me:
+    put:
+      operationId: putProfile
+      tags:
+      - AUTH
+      summary: Полная замена профиля; логин неизменяем; отсутствующие адресные поля очищаются
+      description: 'Доступ: active. Полная замена профиля; логин неизменяем; отсутствующие адресные поля очищаются'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: active
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileInput'
+  /api/v1/users:
+    get:
+      operationId: users
+      tags:
+      - AUTH
+      summary: Список доступных заполненных профилей
+      description: 'Доступ: complete. Список доступных заполненных профилей'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserSummary'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: complete
+  /api/v1/users/{user_id}:
+    get:
+      operationId: user
+      tags:
+      - AUTH
+      summary: Доступный профиль
+      description: 'Доступ: complete. Доступный профиль'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: complete
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema: &id001
+          type: string
+          format: uuid
+  /api/v1/avatars:
+    get:
+      operationId: avatars
+      tags:
+      - AUTH
+      summary: Каталог готовых аватаров
+      description: 'Доступ: active. Каталог готовых аватаров'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Avatar'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: active
+  /api/v1/finance/pairs:
+    get:
+      operationId: pairs
+      tags:
+      - FINANCE
+      summary: Истории с ранее совершёнными операциями, включая полностью отменённые
+      description: 'Доступ: complete. Истории с ранее совершёнными операциями, включая полностью отменённые'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PairPage'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: complete
+      parameters:
+      - &id002
+        name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 30
+      - &id003
+        name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+  /api/v1/finance/pairs/{pair_id}:
+    get:
+      operationId: pair
+      tags:
+      - FINANCE
+      summary: Баланс относительно текущего пользователя
+      description: 'Доступ: complete. Баланс относительно текущего пользователя'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pair'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: complete
+      parameters:
+      - name: pair_id
+        in: path
+        required: true
+        schema: *id001
+  /api/v1/finance/pairs/{pair_id}/operations:
+    get:
+      operationId: operations
+      tags:
+      - FINANCE
+      summary: Видимые операции и согласованный снимок пары
+      description: 'Доступ: complete. Видимые операции и согласованный снимок пары'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationPage'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: complete
+      parameters:
+      - name: pair_id
+        in: path
+        required: true
+        schema: *id001
+      - *id002
+      - *id003
+  /api/v1/finance/debts:
+    post:
+      operationId: debt
+      tags:
+      - FINANCE
+      summary: Создать долг, при необходимости создать пару
+      description: 'Доступ: complete. Создать долг, при необходимости создать пару'
+      security:
+      - sessionCookie: []
+      responses:
+        '201':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MutationReceipt'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: complete
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DebtInput'
+  /api/v1/finance/pairs/{pair_id}/settlements:
+    post:
+      operationId: settle
+      tags:
+      - FINANCE
+      summary: Полное погашение; проверить версию и знаковый баланс относительно инициатора
+      description: 'Доступ: complete. Полное погашение; проверить версию и знаковый баланс относительно инициатора'
+      security:
+      - sessionCookie: []
+      responses:
+        '201':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MutationReceipt'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: complete
+      parameters:
+      - name: pair_id
+        in: path
+        required: true
+        schema: *id001
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettlementInput'
+  /api/v1/finance/operations/{operation_id}/cancel:
+    post:
+      operationId: cancel
+      tags:
+      - FINANCE
+      summary: Отменить активный собственный долг или последнее действующее погашение
+      description: 'Доступ: complete. Отменить активный собственный долг или последнее действующее погашение'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MutationReceipt'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: complete
+      parameters:
+      - name: operation_id
+        in: path
+        required: true
+        schema: *id001
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: *id001
+  /api/v1/quotes:
+    get:
+      operationId: quotes
+      tags:
+      - QUOTES
+      summary: Архив, необязательный фильтр автора
+      description: 'Доступ: complete. Архив, необязательный фильтр автора'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotePage'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: complete
+      parameters:
+      - *id002
+      - *id003
+      - name: author_id
+        in: query
+        required: false
+        schema: *id001
+    post:
+      operationId: createQuote
+      tags:
+      - QUOTES
+      summary: Добавить цитату и атомарно выбрать её цитатой дня
+      description: 'Доступ: complete. Добавить цитату и атомарно выбрать её цитатой дня'
+      security:
+      - sessionCookie: []
+      responses:
+        '201':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: complete
+      parameters:
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteInput'
+  /api/v1/quotes/daily:
+    get:
+      operationId: daily
+      tags:
+      - QUOTES
+      summary: Текущая цитата или null
+      description: 'Доступ: complete. Текущая цитата или null'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Daily'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: complete
+  /api/v1/quotes/{quote_id}:
+    get:
+      operationId: quote
+      tags:
+      - QUOTES
+      summary: Отдельная цитата
+      description: 'Доступ: complete. Отдельная цитата'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: complete
+      parameters:
+      - name: quote_id
+        in: path
+        required: true
+        schema: *id001
+    patch:
+      operationId: editQuote
+      tags:
+      - QUOTES
+      summary: Только создатель меняет текст
+      description: 'Доступ: complete. Только создатель меняет текст'
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Успех
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: complete
+      parameters:
+      - name: quote_id
+        in: path
+        required: true
+        schema: *id001
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuotePatch'
+    delete:
+      operationId: deleteQuote
+      tags:
+      - QUOTES
+      summary: Автор или создатель физически удаляет цитату; при необходимости перевыбор
+      description: 'Доступ: complete. Автор или создатель физически удаляет цитату; при необходимости перевыбор'
+      security:
+      - sessionCookie: []
+      responses:
+        '204':
+          description: Успех
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '422':
+          $ref: '#/components/responses/E422'
+        '429':
+          $ref: '#/components/responses/E429'
+        '500':
+          $ref: '#/components/responses/E500'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-access: complete
+      parameters:
+      - name: quote_id
+        in: path
+        required: true
+        schema: *id001
+      - name: X-CSRF-Token
+        in: header
+        required: true
+        schema:
+          type: string
+  /metrics:
+    get:
+      operationId: metrics
+      tags:
+      - System
+      description: Внутренняя сеть Prometheus; не проксировать публично
+      security: []
+      responses:
+        '200':
+          description: Внутренняя сеть Prometheus; не проксировать публично
+          content:
+            text/plain:
+              schema:
+                type: string
+        '404':
+          description: Не опубликован в данной среде
+  /docs:
+    get:
+      operationId: docs
+      tags:
+      - System
+      description: Swagger UI только Development/Test
+      security: []
+      responses:
+        '200':
+          description: Swagger UI только Development/Test
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: Не опубликован в данной среде
+  /openapi.json:
+    get:
+      operationId: openapi_json
+      tags:
+      - System
+      description: OpenAPI только Development/Test
+      security: []
+      responses:
+        '200':
+          description: OpenAPI только Development/Test
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          description: Не опубликован в данной среде
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: dormeow_session
+  schemas:
+    Register:
+      type: object
+      additionalProperties: false
+      properties:
+        login: &id005
+          type: string
+          minLength: 1
+          maxLength: 127
+          pattern: ^[A-Za-z0-9_-]+$
+        password: &id004
+          type: string
+          minLength: 6
+          maxLength: 30
+          pattern: ^[A-Za-zА-Яа-яЁё0-9!-/:-@\[-`{-~]+$
+          writeOnly: true
+        password_confirmation: *id004
+      required:
+      - login
+      - password
+      - password_confirmation
+    Login:
+      type: object
+      additionalProperties: false
+      properties:
+        login: *id005
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 30
+      required:
+      - login
+      - password
+    ChangePassword:
+      type: object
+      additionalProperties: false
+      properties:
+        old_password:
+          type: string
+          writeOnly: true
+        new_password: *id004
+        password_confirmation: *id004
+      required:
+      - old_password
+      - new_password
+      - password_confirmation
+    Account:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        login: *id005
+        status: &id006
+          type: string
+          enum:
+          - PENDING
+          - ACTIVE
+      required:
+      - id
+      - login
+      - status
+    Me:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        login: *id005
+        status: *id006
+        profile_completed: &id015
+          type: boolean
+        profile:
+          anyOf:
+          - $ref: '#/components/schemas/Profile'
+          - type: 'null'
+        session_expires_at: &id014
+          type: string
+          format: date-time
+          description: ISO 8601, offset +03:00 (Europe/Moscow)
+      required:
+      - id
+      - login
+      - status
+      - profile_completed
+      - profile
+      - session_expires_at
+    Csrf:
+      type: object
+      additionalProperties: false
+      properties:
+        csrf_token:
+          type: string
+      required:
+      - csrf_token
+    ProfileInput:
+      type: object
+      additionalProperties: false
+      properties:
+        display_name: &id007
+          type: string
+          minLength: 1
+          maxLength: 50
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: Нормализуется в +7XXXXXXXXXX
+        bank_name: &id008
+          type: string
+          minLength: 1
+          maxLength: 100
+        avatar_key: &id009
+          type: string
+          maxLength: 64
+        building: &id010
+          anyOf:
+          - type: string
+            maxLength: 20
+          - type: 'null'
+        apartment: &id011
+          anyOf:
+          - type: string
+            maxLength: 20
+          - type: 'null'
+      required:
+      - display_name
+      - phone
+      - bank_name
+    Profile:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        login: *id005
+        display_name: *id007
+        phone:
+          type: string
+          pattern: ^\+7[0-9]{10}$
+        bank_name: *id008
+        avatar_key: *id009
+        building: *id010
+        apartment: *id011
+      required:
+      - id
+      - login
+      - display_name
+      - phone
+      - bank_name
+      - avatar_key
+      - building
+      - apartment
+    UserSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        display_name: *id007
+        avatar_key: *id009
+      required:
+      - id
+      - display_name
+      - avatar_key
+    Avatar:
+      type: object
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+        url:
+          type: string
+      required:
+      - key
+      - url
+    DebtInput:
+      type: object
+      additionalProperties: false
+      properties:
+        counterparty_id: *id001
+        direction:
+          type: string
+          enum:
+          - I_OWE
+          - OWED_TO_ME
+        amount:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+      required:
+      - counterparty_id
+      - direction
+      - amount
+    SettlementInput:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version: &id013
+          type: string
+          pattern: ^(0|[1-9][0-9]*)$
+        expected_balance: &id012
+          type: string
+          pattern: ^(0|-?[1-9][0-9]*)$
+      required:
+      - expected_version
+      - expected_balance
+    Pair:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        counterparty:
+          $ref: '#/components/schemas/UserSummary'
+        balance: *id012
+        version: *id013
+      required:
+      - id
+      - counterparty
+      - balance
+      - version
+    Operation:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        pair_id: *id001
+        sequence_no: *id013
+        operation_type:
+          type: string
+          enum:
+          - DEBT
+          - SETTLEMENT
+        creator_id: *id001
+        debtor_id: *id001
+        creditor_id: *id001
+        amount: *id013
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+        created_at: *id014
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - SETTLED
+        can_cancel: *id015
+      required:
+      - id
+      - pair_id
+      - sequence_no
+      - operation_type
+      - creator_id
+      - debtor_id
+      - creditor_id
+      - amount
+      - reason
+      - created_at
+      - status
+      - can_cancel
+    MutationReceipt:
+      type: object
+      additionalProperties: false
+      properties:
+        operation_id: *id001
+        pair_id: *id001
+        version: *id013
+      required:
+      - operation_id
+      - pair_id
+      - version
+    QuoteInput:
+      type: object
+      additionalProperties: false
+      properties:
+        author_id: *id001
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+      required:
+      - author_id
+      - text
+    QuotePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+      required:
+      - text
+    Quote:
+      type: object
+      additionalProperties: false
+      properties:
+        id: *id001
+        author_id: *id001
+        creator_id: *id001
+        author:
+          $ref: '#/components/schemas/UserSummary'
+        creator:
+          $ref: '#/components/schemas/UserSummary'
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        created_at: *id014
+        updated_at:
+          anyOf:
+          - *id014
+          - type: 'null'
+        is_daily: *id015
+        can_edit: *id015
+        can_delete: *id015
+      required:
+      - id
+      - author_id
+      - creator_id
+      - author
+      - creator
+      - text
+      - created_at
+      - updated_at
+      - is_daily
+      - can_edit
+      - can_delete
+    Daily:
+      type: object
+      additionalProperties: false
+      properties:
+        quote:
+          anyOf:
+          - $ref: '#/components/schemas/Quote'
+          - type: 'null'
+      required:
+      - quote
+    Health:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - unavailable
+      required:
+      - status
+    Error:
+      type: object
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: true
+            request_id: *id001
+          required:
+          - code
+          - message
+          - details
+          - request_id
+      required:
+      - error
+    QuotePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Quote'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+    OperationPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Operation'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+        pair:
+          $ref: '#/components/schemas/Pair'
+      required:
+      - items
+      - next_cursor
+      - pair
+    PairPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pair'
+        next_cursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - items
+      - next_cursor
+  responses:
+    E401:
+      description: AUTH_REQUIRED / INVALID_CREDENTIALS
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E403:
+      description: CSRF_INVALID / ACCESS_DENIED / PROFILE_REQUIRED / ACCOUNT_PENDING
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E404:
+      description: RESOURCE_NOT_FOUND
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E409:
+      description: LOGIN_TAKEN / FINANCE_STATE_CHANGED / ZERO_BALANCE / OPERATION_NOT_CANCELLABLE / IDEMPOTENCY_CONFLICT
+        / CURSOR_STALE
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E422:
+      description: VALIDATION_ERROR
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E429:
+      description: RATE_LIMITED
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            minimum: 1
+    E500:
+      description: INTERNAL_ERROR
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E503:
+      description: SERVICE_UNAVAILABLE
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
