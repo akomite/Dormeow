@@ -26,15 +26,18 @@ def clean_sessions() -> None:
 async def auth_lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.auth_settings = AuthSettings.from_environment()
     app.state.auth_limits = RateLimiter()
-    if not environ.get("AUTH_DB_PASSWORD"):
+    auth_enabled = bool(environ.get("AUTH_DB_PASSWORD"))
+    if not auth_enabled and not environ.get("QUOTES_DB_PASSWORD"):
         yield
         return
 
-    await run_in_threadpool(get_auth_service)
     scheduler = BackgroundScheduler(timezone="Europe/Moscow")
-    scheduler.add_job(
-        clean_sessions, "interval", hours=1, next_run_time=datetime.now(UTC)
-    )
+    app.state.scheduler = scheduler
+    if auth_enabled:
+        await run_in_threadpool(get_auth_service)
+        scheduler.add_job(
+            clean_sessions, "interval", hours=1, next_run_time=datetime.now(UTC)
+        )
     scheduler.start()
     try:
         yield
