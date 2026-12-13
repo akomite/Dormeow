@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
@@ -10,6 +10,7 @@ import { queryKeys } from './shared/api/query-keys'
 import type { components } from './shared/api/schema'
 import { useSession } from './session'
 import { useFinance } from './finance/state'
+import { QuoteList } from './quotes/quotes'
 import { Button, EmptyState, ErrorState, Input, Skeleton } from './ui'
 
 function QueryError({ error, retry, loading }: { error: unknown; retry: () => void; loading: boolean }) {
@@ -68,31 +69,6 @@ function PairLink({ userId }: { userId: string }) {
     : '/finance/new?' + new URLSearchParams({ counterpartyId: userId })}>{t('openPair')}</Link>
 }
 
-function UserQuotes({ userId }: { userId: string }) {
-  const { t } = useTranslation()
-  const quotes = useInfiniteQuery({
-    queryKey: queryKeys.quotes(userId),
-    initialPageParam: null as string | null,
-    queryFn: ({ signal, pageParam }) => apiGet('/api/v1/quotes', {
-      query: { author_id: userId, limit: 30, cursor: pageParam ?? undefined }, signal,
-    }),
-    getNextPageParam: page => page.next_cursor ?? undefined,
-  })
-  const items = quotes.data?.pages.flatMap(page => page.items)
-  return <section className="stack">
-    <h2>{t('userQuotes')}</h2>
-    {quotes.isPending && <Skeleton />}
-    {quotes.isError && <QueryError error={quotes.error} retry={() => void quotes.refetch()} loading={quotes.isFetching} />}
-    {quotes.isSuccess && (!items?.length ? <EmptyState title={t('noQuotes')} /> : <ul className="people-list">
-      {items.map(quote => <li className="panel" key={quote.id}>
-        <blockquote>{quote.text}</blockquote>
-      </li>)}
-    </ul>)}
-    {quotes.hasNextPage && <Button className="secondary" loading={quotes.isFetchingNextPage}
-      onClick={() => void quotes.fetchNextPage()}>{t('more')}</Button>}
-  </section>
-}
-
 function PersonDetail({ userId }: { userId: string }) {
   const { t } = useTranslation()
   const { data: me } = useSession()
@@ -128,7 +104,7 @@ function PersonDetail({ userId }: { userId: string }) {
       <p role="status">{copy && t(copy)}</p>
     </section>
     {userId !== me?.id && <PairLink userId={userId} />}
-    <UserQuotes userId={userId} />
+    <QuoteList authorId={userId} />
   </div>
 }
 
