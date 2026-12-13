@@ -122,6 +122,21 @@ fieldset.stack, fieldset.avatar-picker { border: 0; margin: 0; padding: 0; }
 .direction-options label { display: flex; align-items: center; gap: .375rem; min-height: 44px; }
 .direction-options input { accent-color: var(--indicator); }
 .confirmation-amount { margin-block-end: 1.25rem; }
+.quote-list { max-inline-size: 58rem; }
+.quote-action { justify-self: start; }
+.quote-list h1 { margin: 0; }
+.quote-card { justify-items: stretch; }
+.quote-receipt { border-color: var(--indicator); }
+.quote-text { white-space: pre-wrap; overflow-wrap: anywhere; min-inline-size: 0; }
+.quote-meta, .quote-credits { display: flex; flex-wrap: wrap; gap: .375rem 1rem; font-size: 1rem; color: var(--secondary); }
+.quote-credits, .quote-credits dd { margin: 0; }
+.quote-credits dd { color: var(--text); font-weight: 700; }
+.quote-daily { justify-self: start; padding: .25rem .625rem; border-radius: .75rem; background: var(--tint); }
+.quote-feedback:empty { position: absolute; }
+.quote-error { color: var(--danger); margin-block-end: 1rem; }
+.quote-form select, .quote-form textarea { min-inline-size: 0; width: 100%; min-height: 44px; border: 1px solid var(--control); border-radius: .875rem; background: var(--surface); color: var(--text); font: inherit; padding: .5rem .75rem; }
+.quote-form textarea { resize: vertical; }
+.quote-form [aria-invalid='true'] { border-color: var(--danger); }
 
 @media (min-width: 58rem) {
   .shell:not(.standalone) { --gutter: 3rem; grid-template-columns: 254px minmax(0, 1fr); grid-template-rows: auto 1fr; }

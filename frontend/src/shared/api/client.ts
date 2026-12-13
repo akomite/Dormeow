@@ -88,6 +88,22 @@ export const authApi = {
   profile: (data: components['schemas']['ProfileInput']) => write('/api/v1/profiles/me', 'PUT', data),
 }
 
+export type QuoteChange =
+  | { method: 'POST'; data: Body<'createQuote'> }
+  | { method: 'PATCH'; id: string; data: Body<'editQuote'> }
+  | { method: 'DELETE'; id: string }
+
+export async function quoteWrite(change: Exclude<QuoteChange, { method: 'DELETE' }>, csrf: string): Promise<components['schemas']['Quote']>
+export async function quoteWrite(change: Extract<QuoteChange, { method: 'DELETE' }>, csrf: string): Promise<void>
+export async function quoteWrite(change: QuoteChange, csrf: string) {
+  const path = '/api/v1/quotes' + ('id' in change ? '/' + encodeURIComponent(change.id) : '')
+  const body = 'data' in change ? JSON.stringify(change.data) : undefined
+  return request(path, {
+    method: change.method, body,
+    headers: { 'X-CSRF-Token': csrf, ...(body && { 'Content-Type': 'application/json' }) },
+  })
+}
+
 export type FinanceInput =
   | { kind: 'debt'; body: Body<'debt'> }
   | { kind: 'settle'; pairId: string; body: Body<'settle'> }

@@ -25,7 +25,7 @@ describe('shell', () => {
     expect(await screen.findByRole('heading', { name: 'Главная' })).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Цитата дня' })).toBeVisible()
     expect(screen.queryByText(/₽|Анна/)).not.toBeInTheDocument()
-    expect(api.calls.map(call => call.path)).toEqual(['/api/v1/auth/me'])
+    expect(api.calls.map(call => call.path)).toEqual(['/api/v1/auth/me', '/api/v1/quotes/daily'])
   })
 
   it('navigates between all sections and marks the active one', async () => {

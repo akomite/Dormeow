@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 export function Button({ loading, disabled, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { loading?: boolean }) {
   const { t } = useTranslation()
   return <button {...props} className={['button', props.className].filter(Boolean).join(' ')}
-    type={props.type ?? 'button'} disabled={disabled || loading} aria-busy={loading || undefined}>
+    type={props.type ?? 'button'} disabled={disabled || loading} aria-busy={loading || props['aria-busy']}>
     {loading ? t('loading') : children}
   </button>
 }
@@ -44,15 +44,15 @@ export function Dialog({ open, title, onClose, children }: {
   </dialog>
 }
 
-export function ConfirmDialog({ open, title, action, dismiss, onClose, onConfirm, children }: {
-  open: boolean; title: string; action: string; dismiss?: string; onClose: () => void; onConfirm: () => void; children?: ReactNode
+export function ConfirmDialog({ open, title, action, dismiss, onClose, onConfirm, children, loading = false }: {
+  open: boolean; title: string; action: string; dismiss?: string; onClose: () => void; onConfirm: () => void; children?: ReactNode; loading?: boolean
 }) {
   const { t } = useTranslation()
-  return <Dialog open={open} title={title} onClose={onClose}>
+  return <Dialog open={open} title={title} onClose={() => { if (!loading) onClose() }}>
     {children}
     <div className="actions">
-      <Button onClick={onClose} className="secondary">{dismiss ?? t('cancel')}</Button>
-      <Button onClick={onConfirm}>{action}</Button>
+      <Button disabled={loading} onClick={onClose} className="secondary">{dismiss ?? t('cancel')}</Button>
+      <Button loading={loading} onClick={onConfirm}>{action}</Button>
     </div>
   </Dialog>
 }

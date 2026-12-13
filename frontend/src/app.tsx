@@ -3,8 +3,8 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { House, Languages, Moon, Quote, Settings, Users, Wallet } from 'lucide-react'
 import { I18nextProvider, useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
-import { createI18n, readPreference, savePreference, type Message } from './i18n'
-import { Button, ConfirmDialog, ErrorState, StatusPanel, Toast } from './ui'
+import { createI18n, readPreference, savePreference } from './i18n'
+import { Button, ConfirmDialog, ErrorState, Toast } from './ui'
 import { AuthForm, Logout, PasswordSettings, Pending } from './auth'
 import { People, Person } from './people'
 import { Avatar, ProfileForm } from './profiles'
@@ -12,6 +12,7 @@ import { createAppQueryClient, SessionGuard, useSession } from './session'
 import { FinanceProvider } from './finance/state'
 import { FinanceLayout } from './finance/controls'
 import { FinanceList, HistoryScreen, NewDebt, SettlementScreen } from './finance/screens'
+import { DailyQuote, EditQuote, NewQuote, QuoteList } from './quotes/quotes'
 import cat from './assets/cat.svg'
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -88,11 +89,7 @@ function Home() {
     <h1 className="home-heading">{t('home')}</h1>
     {location.state?.notice === 'saved' && <p role="status">{t('saved')}</p>}
     <div className="home-panels">
-      <section className="panel daily">
-        <h2>{t('daily')}</h2>
-        <Quote className="panel-icon" aria-hidden="true" />
-        <Link to="/quotes">{t('openQuotes')}</Link>
-      </section>
+      <DailyQuote />
       <section className="panel balance">
         <h2>{t('balances')}</h2>
         <Link to="/finance">{t('openFinance')}</Link>
@@ -104,18 +101,6 @@ function Home() {
       </section>
     </div>
   </>
-}
-
-function Placeholder({ title, action }: {
-  title: Message; action?: { to: string; label: Message }
-}) {
-  const { t } = useTranslation()
-  return <div>
-    <h1>{t(title)}</h1>
-    <StatusPanel title={t('unavailable')}>
-      {action && <Link to={action.to}>{t(action.label)}</Link>}
-    </StatusPanel>
-  </div>
 }
 
 function SettingsPage({ onReset, dark, toggleTheme }: { onReset: () => void; dark: boolean; toggleTheme: () => void }) {
@@ -192,8 +177,9 @@ export function App() {
           <Route path=":pairId" element={<HistoryScreen />} />
           <Route path=":pairId/settle" element={<SettlementScreen />} />
         </Route>
-        <Route path="quotes" element={<Placeholder title="quotes" action={{ to: '/quotes/new', label: 'newQuote' }} />} />
-        <Route path="quotes/new" element={<Placeholder title="newQuote" />} />
+        <Route path="quotes" element={<QuoteList />} />
+        <Route path="quotes/new" element={<NewQuote />} />
+        <Route path="quotes/:quoteId/edit" element={<EditQuote />} />
         <Route path="settings" element={<SettingsPage dark={dark} toggleTheme={toggleTheme} onReset={() => { setDark(false); void i18n.changeLanguage('ru') }} />} />
         <Route path="settings/profile" element={<ProfileForm key="edit" edit />} />
         <Route path="settings/password" element={<PasswordSettings onChanged={() => setPasswordChanged(true)} />} />

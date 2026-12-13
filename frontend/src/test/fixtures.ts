@@ -51,9 +51,14 @@ export function mockApi(initial: typeof account | null = account) {
       const profile = profiles.find(user => path.endsWith(user.id))
       return profile ? Response.json(profile) : apiError(404, 'RESOURCE_NOT_FOUND')
     }
+    if (path === '/api/v1/quotes/daily') return Response.json({ quote: null })
     if (path === '/api/v1/quotes') {
       const author = url.searchParams.get('author_id')
-      return Response.json({ items: [{ id: author, text: `Тестовая цитата ${author}` }], next_cursor: null })
+      const user = profiles.find(profile => profile.id === author)
+      return Response.json({ items: user ? [{
+        id: user.id, text: `Тестовая цитата ${author}`, author: user, creator: current,
+        created_at: '2026-12-01T21:30:00Z', updated_at: null, can_edit: false, can_delete: false, is_daily: false,
+      }] : [], next_cursor: null })
     }
     if (path === '/api/v1/finance/pairs') return Response.json({
       items: [{ id: 'fedcba98-1234-4123-8123-000000000000', counterparty: profiles[1], version: '1', balance: '0' }],
