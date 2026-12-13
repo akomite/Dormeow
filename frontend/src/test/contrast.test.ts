@@ -23,6 +23,7 @@ it('keeps text and interactive indicators at WCAG AA contrast in both themes', (
       ['secondary', 'background', 4.5], ['secondary', 'surface', 4.5],
       ['link', 'background', 4.5], ['link', 'surface', 4.5], ['link', 'tint', 4.5],
       ['on-accent', 'accent', 4.5], ['on-accent', 'accent-hover', 4.5], ['danger', 'surface', 4.5],
+      ['receivable', 'surface', 4.5], ['receivable', 'tint', 4.5], ['danger', 'tint', 4.5],
       ['focus', 'background', 3], ['focus', 'surface', 3], ['focus', 'tint', 3],
       ['indicator', 'tint', 3], ['control', 'background', 3], ['control', 'surface', 3],
     ]

@@ -14,6 +14,7 @@
   --indicator: #88583f;
   --link: #784b34;
   --danger: #963f33;
+  --receivable: #2d6249;
   --brand-filter: none;
 }
 
@@ -33,5 +34,6 @@
   --indicator: #e4ab8b;
   --link: #f5c09f;
   --danger: #ffb6a8;
+  --receivable: #a4d8bb;
   --brand-filter: brightness(0) invert(.9);
 }

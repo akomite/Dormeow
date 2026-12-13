@@ -9,6 +9,7 @@ import { errorMessage } from './shared/api/errors'
 import { queryKeys } from './shared/api/query-keys'
 import type { components } from './shared/api/schema'
 import { useSession } from './session'
+import { useFinance } from './finance/state'
 import { Button, EmptyState, ErrorState, Input, Skeleton } from './ui'
 
 function QueryError({ error, retry, loading }: { error: unknown; retry: () => void; loading: boolean }) {
@@ -58,7 +59,8 @@ async function findPair(userId: string, signal: AbortSignal) {
 
 function PairLink({ userId }: { userId: string }) {
   const { t } = useTranslation()
-  const pair = useQuery({ queryKey: ['finance', 'counterparty', userId], queryFn: ({ signal }) => findPair(userId, signal) })
+  const { finance } = useFinance()
+  const pair = useQuery({ queryKey: finance.key(queryKeys.counterparty(userId)), queryFn: ({ signal }) => findPair(userId, signal) })
   if (pair.isPending) return <Skeleton />
   if (pair.isError) return <QueryError error={pair.error} retry={() => void pair.refetch()} loading={pair.isFetching} />
   return <Link className="button" to={pair.data

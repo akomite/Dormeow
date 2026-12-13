@@ -64,8 +64,8 @@ async function request(url: string, init: RequestInit) {
   return response.status === 204 ? undefined : await response.json() as unknown
 }
 
-export async function csrfToken() {
-  return (await apiGet('/api/v1/auth/csrf')).csrf_token
+export async function csrfToken(signal?: AbortSignal) {
+  return (await apiGet('/api/v1/auth/csrf', { signal })).csrf_token
 }
 
 type Body<Name extends keyof operations> = NonNullable<operations[Name]['requestBody']> extends
@@ -86,4 +86,24 @@ export const authApi = {
   logout: () => write('/api/v1/auth/logout', 'POST'),
   changePassword: (data: Body<'changePassword'>) => write('/api/v1/auth/change-password', 'POST', data),
   profile: (data: components['schemas']['ProfileInput']) => write('/api/v1/profiles/me', 'PUT', data),
+}
+
+export type FinanceInput =
+  | { kind: 'debt'; body: Body<'debt'> }
+  | { kind: 'settle'; pairId: string; body: Body<'settle'> }
+  | { kind: 'cancel'; operationId: string }
+
+export async function financeWrite(command: FinanceInput, key: string, csrf: string, signal: AbortSignal) {
+  const path = command.kind === 'debt' ? '/debts' : command.kind === 'settle'
+    ? '/pairs/' + encodeURIComponent(command.pairId) + '/settlements'
+    : '/operations/' + encodeURIComponent(command.operationId) + '/cancel'
+  const body = 'body' in command ? JSON.stringify(command.body) : undefined
+  return await request('/api/v1/finance' + path, {
+    method: 'POST', signal, body,
+    headers: {
+      'X-CSRF-Token': csrf,
+      'Idempotency-Key': key,
+      ...(body && { 'Content-Type': 'application/json' }),
+    },
+  }) as components['schemas']['MutationReceipt']
 }

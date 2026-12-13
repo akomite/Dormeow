@@ -7,9 +7,9 @@ const testPhone = '+70000000001'
 const testBank = 'Тестовый банк'
 const operator = 'pr10_operator'
 
-function cli(args, passwords) {
+export function cli(args, passwords, project = 'dormeow-pr10') {
   const script = 'import sys; from backend.app.auth import cli; cli.read_password = lambda _: input(); raise SystemExit(cli.main())'
-  const result = spawnSync('docker', ['compose', '--env-file', '.env.example', '-p', 'dormeow-pr10',
+  const result = spawnSync('docker', ['compose', '--env-file', '.env.example', '-p', project,
     'exec', '-T', 'backend', 'python', '-c', script, ...args], {
     cwd: new URL('../../', import.meta.url), encoding: 'utf8', input: passwords.join('\n') + '\n',
   })
@@ -17,11 +17,11 @@ function cli(args, passwords) {
   return result.stdout.trim()
 }
 
-async function mutate(request, origin, path, method, data, status) {
+export async function mutate(request, origin, path, method, data, status, extraHeaders = {}) {
   const csrf = await request.get('/api/v1/auth/csrf')
   assert.equal(csrf.status(), 200)
   const response = await request.fetch('/api/v1' + path, { method, data, headers: {
-    Origin: origin, 'X-CSRF-Token': (await csrf.json()).csrf_token,
+    Origin: origin, 'X-CSRF-Token': (await csrf.json()).csrf_token, ...extraHeaders,
   } })
   assert.equal(response.status(), status, method + ' ' + path)
   return status === 204 ? undefined : response.json()

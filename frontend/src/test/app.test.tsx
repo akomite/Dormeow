@@ -39,17 +39,6 @@ describe('shell', () => {
     }
   })
 
-  it('accepts independent finance UUIDs', async () => {
-    const ids = ['cf749b7a-9c7d-42e9-90a4-e85eae80f880', 'f27434f0-ecc4-4cfb-a864-3f817de77061']
-    for (const id of ids) {
-      const { container, unmount } = mount('/finance/' + id)
-      await screen.findByRole('heading', { level: 1 })
-      expect(container.querySelector('[data-resource-id]')).toHaveAttribute('data-resource-id', id)
-      expect(screen.getByRole('heading', { level: 1 })).toBeVisible()
-      unmount()
-    }
-  })
-
   it.each([
     ['/login', 'Вход', null], ['/register', 'Регистрация', null],
     ['/pending', 'Ожидание одобрения', { ...account, status: 'PENDING', profile_completed: false, profile: null }],

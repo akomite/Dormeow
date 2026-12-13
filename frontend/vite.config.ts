@@ -10,6 +10,7 @@ export default defineConfig({
     proxy: {
       '/api': backend,
       '/assets/avatars': backend,
+      '/ws': { target: backend, ws: true },
     },
   },
   test: {
