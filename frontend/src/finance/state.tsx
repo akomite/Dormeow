@@ -141,10 +141,19 @@ function FinanceSession({ me, children }: { me: Me; children: ReactNode }) {
   useEffect(() => {
     let socket: WebSocket | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
-    let attempts = 0
+    let retryDelay = 500
     let disposed = false
     let blocked = false
     let lastSync = 0
+
+    function sessionIsCurrent() {
+      return state.matchesSession() && Date.parse(me.session_expires_at) > Date.now()
+    }
+
+    function clearRetry() {
+      clearTimeout(timer)
+      timer = undefined
+    }
 
     function synchronize() {
       lastSync = Date.now()
@@ -152,7 +161,7 @@ function FinanceSession({ me, children }: { me: Me; children: ReactNode }) {
     }
 
     function connect() {
-      if (disposed || blocked || !state.matchesSession() || !navigator.onLine || socket) return
+      if (disposed || blocked || !sessionIsCurrent() || !navigator.onLine || socket) return
       setConnection('connecting')
       const url = new URL('/ws/v1/finance', window.location.href)
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -160,7 +169,7 @@ function FinanceSession({ me, children }: { me: Me; children: ReactNode }) {
       socket = opened
       opened.onopen = () => {
         if (disposed || socket !== opened) return
-        attempts = 0
+        retryDelay = 500
         setConnection('connected')
         synchronize()
       }
@@ -190,46 +199,59 @@ function FinanceSession({ me, children }: { me: Me; children: ReactNode }) {
         if (event.code === 1006 && state.matchesSession()) {
           void client.invalidateQueries({ queryKey: queryKeys.me })
         }
-        if (navigator.onLine && attempts < 7) {
-          const limit = Math.min(30_000, 500 * 2 ** attempts++)
-          timer = setTimeout(connect, limit * (0.5 + Math.random() * 0.5))
+        if (navigator.onLine && sessionIsCurrent()) {
+          const delay = retryDelay * (0.5 + Math.random() * 0.5)
+          retryDelay = Math.min(30_000, retryDelay * 2)
+          timer = setTimeout(() => {
+            timer = undefined
+            connect()
+          }, delay)
         }
       }
     }
 
     function resume() {
-      if (document.visibilityState === 'hidden') return
+      if (document.visibilityState !== 'visible' || !navigator.onLine || !sessionIsCurrent()) return
       if (Date.now() - lastSync > 200) synchronize()
-      if (!socket && !blocked) {
-        clearTimeout(timer)
-        attempts = 0
-        connect()
-      }
+      if (timer === undefined) connect()
+    }
+
+    function online() {
+      if (document.visibilityState === 'visible') resume()
+      else if (timer === undefined) connect()
     }
 
     function offline() {
-      clearTimeout(timer)
+      clearRetry()
       socket?.close()
       setConnection('offline')
     }
 
     window.addEventListener('focus', resume)
-    window.addEventListener('online', resume)
+    window.addEventListener('online', online)
     window.addEventListener('offline', offline)
     document.addEventListener('visibilitychange', resume)
+    const reconciliation = setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine && sessionIsCurrent() &&
+        Date.now() - lastSync > 200) {
+        lastSync = Date.now()
+        void client.invalidateQueries(finance, { cancelRefetch: false })
+      }
+    }, 30_000)
     if (navigator.onLine) connect()
     else setConnection('offline')
     return () => {
       disposed = true
-      clearTimeout(timer)
+      clearRetry()
+      clearInterval(reconciliation)
       window.removeEventListener('focus', resume)
-      window.removeEventListener('online', resume)
+      window.removeEventListener('online', online)
       window.removeEventListener('offline', offline)
       document.removeEventListener('visibilitychange', resume)
       state.stop()
       socket?.close()
     }
-  }, [client, state])
+  }, [client, me.session_expires_at, state])
 
   return <State.Provider value={{ finance: state, connection }}>{children}</State.Provider>
 }

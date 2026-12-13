@@ -272,6 +272,76 @@ it.each([1012, 1013])('deduplicates events, cancels stale REST reads and resynch
   await waitFor(() => expect(calls.length).toBeGreaterThan(after))
 })
 
+it('recovers after a prolonged outage, reconciles visible tabs and disposes its timers', async () => {
+  vi.useFakeTimers()
+  try {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    vi.spyOn(Math, 'random').mockReturnValue(0.999)
+    const timeouts = vi.spyOn(globalThis, 'setTimeout')
+    const intervals = vi.spyOn(globalThis, 'setInterval')
+    const clearRetry = vi.spyOn(globalThis, 'clearTimeout')
+    const clearPolling = vi.spyOn(globalThis, 'clearInterval')
+    const { calls, unmount } = mount('/finance', () => Response.json({ items: pairs, next_cursor: null }))
+    const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+    await advance(1)
+    expect(Socket.instances).toHaveLength(1)
+    expect(calls.length).toBeGreaterThan(0)
+    const beforeOutage = calls.length
+
+    for (let failure = 0; failure < 10; failure++) {
+      act(() => Socket.instances[failure].onclose?.({ code: 1012 }))
+      expect(Socket.instances).toHaveLength(failure + 1)
+      if (failure === 0) fireEvent(window, new Event('focus'))
+      expect(Socket.instances).toHaveLength(failure + 1)
+      expect(timeouts).toHaveBeenCalledWith(expect.any(Function),
+        Math.min(30_000, 500 * 2 ** failure) * 0.9995)
+      await advance(Math.min(30_000, 500 * 2 ** failure))
+      expect(Socket.instances).toHaveLength(failure + 2)
+    }
+    expect(calls.length).toBeGreaterThan(beforeOutage)
+
+    const recovered = Socket.instances.at(-1)!
+    const beforeOpen = calls.length
+    act(() => recovered.onopen?.())
+    await advance(1)
+    expect(calls.length).toBeGreaterThan(beforeOpen)
+    const beforePoll = calls.length
+    await advance(30_000)
+    expect(calls.length).toBe(beforePoll + 1)
+    visibility.mockReturnValue('hidden')
+    await advance(60_000)
+    expect(calls.length).toBe(beforePoll + 1)
+    expect(Socket.instances).toHaveLength(11)
+
+    act(() => recovered.onclose?.({ code: 1012 }))
+    const pendingRetry = timeouts.mock.results.at(-1)?.value
+    network.mockReturnValue(false)
+    fireEvent(window, new Event('offline'))
+    expect(clearRetry).toHaveBeenCalledWith(pendingRetry)
+    await advance(30_000)
+    expect(Socket.instances).toHaveLength(11)
+    network.mockReturnValue(true)
+    fireEvent(window, new Event('online'))
+    fireEvent(window, new Event('online'))
+    expect(Socket.instances).toHaveLength(12)
+    act(() => Socket.instances[11].onclose?.({ code: 1012 }))
+    const finalRetry = timeouts.mock.results.at(-1)?.value
+    const pollIndex = intervals.mock.calls.findIndex(([, delay]) => delay === 30_000)
+    expect(pollIndex).toBeGreaterThanOrEqual(0)
+    const polling = intervals.mock.results[pollIndex].value
+    unmount()
+    expect(clearRetry).toHaveBeenCalledWith(finalRetry)
+    expect(clearPolling).toHaveBeenCalledWith(polling)
+    await advance(60_000)
+    expect(Socket.instances).toHaveLength(12)
+    expect(calls.length).toBe(beforePoll + 1)
+  } finally {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  }
+})
+
 it('drops late REST responses from the prior account and closes the socket on revocation', async () => {
   let old: ((response: Response) => void) | undefined
   const { client, api } = mount('/finance/' + pairs[0].id, () => {
