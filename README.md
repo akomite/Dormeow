@@ -1,5 +1,35 @@
 # Dormeow
 
+## Frontend
+
+Из корня репозитория, с Node.js 22.12+ и npm:
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Откройте http://127.0.0.1:5173. Каркас запускается без backend. Vite проксирует
+`/api` и `/assets/avatars` на `127.0.0.1:8000` для локальной разработки с backend.
+Экраны бизнес-функций подготовлены как маршруты. Настройки языка и темы хранятся в браузере.
+Для публикации статической сборки настройте возврат `index.html` для маршрутов
+интерфейса и прокси API на том же origin.
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run generate:api
+```
+
+Генерация типов читает `docs/04_API.yaml`. CI устанавливает зависимости из lock-файла
+и проверяет lint, типы, тесты и сборку на Ubuntu и Windows.
+После сборки можно выполнить `npm run test:browser`. Укажите путь к Edge или Chromium
+в `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` либо установите Chromium через `npx playwright-core install chromium`.
+Сочетания цветов и пороги описаны в [отчёте доступности](frontend/ACCESSIBILITY.md).
+
 ## Локальный запуск
 
 Требуются Docker Engine и Docker Compose. Из корня репозитория скопируйте
