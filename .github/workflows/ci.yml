@@ -36,7 +36,7 @@ jobs:
       - name: Check installed dependencies
         run: ${{ matrix.python }} -m pip check
       - name: Lint Python
-        run: ${{ matrix.python }} -m ruff check backend
+        run: ${{ matrix.python }} -m ruff check backend infra/backup
       - name: Run tests
         run: ${{ matrix.python }} -m pytest
   frontend:
@@ -69,3 +69,21 @@ jobs:
         run: npm test
       - name: Build frontend
         run: npm run build
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r backend/requirements.lock
+      - name: Validate Compose configuration
+        run: docker compose --env-file .env.example --profile monitoring --profile backup config --quiet
+      - name: Run release stack integration tests
+        run: .venv/bin/python -m pytest -v backend/integration

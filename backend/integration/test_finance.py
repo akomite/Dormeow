@@ -309,7 +309,7 @@ def test_concurrent_debts_and_restart_preserve_receipts(stack: Stack) -> None:
 
         stack.compose("restart", "backend")
         stack.assert_health(200, {"status": "ok"})
-        a.base_url = f"http://{stack.compose('port', 'backend', '8000')}"
+        a.base_url = f"http://{stack.compose('port', 'frontend', '8080')}"
         assert receipt(debt(a, bid, 12, key=key)) == first
         assert len(history(a, pair_id).json()["items"]) == 1
 

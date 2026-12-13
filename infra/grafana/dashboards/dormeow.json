@@ -1,0 +1,251 @@
+{
+  "uid": "dormeow-operations",
+  "title": "Dormeow · Operations",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Запросы в секунду",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dormeow-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(dormeow_http_requests_total[1m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dormeow-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Доля HTTP 4xx и 5xx",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dormeow-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(dormeow_http_requests_total{status=~\"[45]..\"}[1m])) / clamp_min(sum(rate(dormeow_http_requests_total[1m])), 0.000001)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dormeow-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "HTTP p50 / p95",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dormeow-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(dormeow_http_duration_seconds_bucket[2m])))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dormeow-prometheus"
+          },
+          "legendFormat": "p50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(dormeow_http_duration_seconds_bucket[2m])))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dormeow-prometheus"
+          },
+          "legendFormat": "p95"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Готовность backend",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dormeow-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"dormeow\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dormeow-prometheus"
+          },
+          "legendFormat": "Scrape"
+        },
+        {
+          "refId": "B",
+          "expr": "dormeow_ready * up{job=\"dormeow\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dormeow-prometheus"
+          },
+          "legendFormat": "Readiness"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Активные WebSocket",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dormeow-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "dormeow_ws_connections",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dormeow-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Отправки и ошибки WebSocket / с",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dormeow-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (result) (rate(dormeow_ws_messages_total[1m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dormeow-prometheus"
+          },
+          "legendFormat": "{{result}}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "WebSocket p95 передачи в ASGI",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "dormeow-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(dormeow_ws_send_seconds_bucket[2m])))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "dormeow-prometheus"
+          }
+        }
+      ],
+      "description": "Длительность вызова ASGI send. End-to-end задержка до клиента здесь не измеряется."
+    }
+  ]
+}

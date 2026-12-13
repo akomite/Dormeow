@@ -64,7 +64,7 @@ class Stack:
         )
 
     def assert_health(self, expected_status: int, expected_body: dict[str, str]) -> None:
-        address = self.compose("port", "backend", "8000")
+        address = self.compose("port", "frontend", "8080")
         deadline = monotonic() + 45
         last_response = None
         while monotonic() < deadline:
@@ -73,7 +73,8 @@ class Stack:
                     last_response = response.status, json.load(response)
             except HTTPError as error:
                 with error:
-                    last_response = error.code, json.load(error)
+                    body = json.load(error) if error.headers.get_content_type() == "application/json" else None
+                    last_response = error.code, body
             except (URLError, OSError) as error:
                 last_response = str(error)
             if last_response == (expected_status, expected_body):
@@ -94,7 +95,7 @@ def stack():
         project.assert_health(200, {"status": "ok"})
         yield project
     finally:
-        project.compose("down", "--volumes")
+        project.compose("down")
 
 
 @pytest.mark.parametrize("module", MODULES)
@@ -140,7 +141,7 @@ def test_single_database_failure_and_recovery(stack: Stack) -> None:
 
 
 def test_openapi_is_served_by_backend_container(stack: Stack) -> None:
-    address = stack.compose("port", "backend", "8000")
+    address = stack.compose("port", "frontend", "8080")
     with urlopen(f"http://{address}/openapi.json", timeout=10) as response:
         assert response.status == 200
         assert set(json.load(response)["paths"]["/health"]["get"]["responses"]) == {"200", "503"}

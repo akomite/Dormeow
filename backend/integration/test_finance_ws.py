@@ -19,7 +19,7 @@ def open_socket(stack: Stack, client=None, *, origin=ORIGIN, query=""):
     headers = {}
     if client is not None and (token := client.cookies.get("dormeow_session")):
         headers["Cookie"] = f"dormeow_session={token}"
-    address = stack.compose("port", "backend", "8000")
+    address = stack.compose("port", "frontend", "8080")
     return connect(
         f"ws://{address}/ws/v1/finance{query}",
         origin=origin,

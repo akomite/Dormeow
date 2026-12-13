@@ -11,6 +11,7 @@ x-migration-environment: &migration-environment
   QUOTES_MIGRATION_PASSWORD: ${QUOTES_MIGRATION_PASSWORD:?Set QUOTES_MIGRATION_PASSWORD in .env}
 
 x-backend-image: &backend-image
+  image: ${DORMEOW_BACKEND_IMAGE:-dormeow-backend:local}
   build:
     context: .
     dockerfile: backend/Dockerfile
@@ -19,6 +20,7 @@ services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    networks: [storage]
     environment:
       <<: [*runtime-environment, *migration-environment]
       POSTGRES_DB: postgres
@@ -36,6 +38,7 @@ services:
   migrate:
     <<: *backend-image
     environment: *migration-environment
+    networks: [storage]
     depends_on:
       db:
         condition: service_healthy
@@ -50,18 +53,19 @@ services:
   backend:
     <<: *backend-image
     restart: unless-stopped
+    stop_grace_period: 90s
+    networks: [storage, app, monitoring]
     environment:
       <<: *runtime-environment
       AUTH_ALLOWED_ORIGIN: ${AUTH_ALLOWED_ORIGIN:-http://127.0.0.1:8000}
       AUTH_CSRF_SECRET: ${AUTH_CSRF_SECRET:-}
       AUTH_LOGIN_IP_LIMIT: ${AUTH_LOGIN_IP_LIMIT:-30}
+      DORMEOW_METRICS_PEER: prometheus
     volumes:
       - quote-journal:/var/lib/dormeow/quote-journal
     depends_on:
       migrate:
         condition: service_completed_successfully
-    ports:
-      - "127.0.0.1:${DORMEOW_HTTP_PORT:-8000}:8000"
     healthcheck:
       test:
         - CMD
@@ -72,6 +76,96 @@ services:
       timeout: 12s
       retries: 10
 
+  frontend:
+    image: ${DORMEOW_FRONTEND_IMAGE:-dormeow-frontend:local}
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    networks: [app]
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${DORMEOW_HTTP_PORT:-8000}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [monitoring]
+    restart: unless-stopped
+    networks: [monitoring]
+    depends_on:
+      backend:
+        condition: service_started
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    profiles: [monitoring]
+    restart: unless-stopped
+    networks: [monitoring, dashboard]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if [ -z "$$GF_SECURITY_ADMIN_PASSWORD" ]; then
+          echo "Set GRAFANA_ADMIN_PASSWORD before starting monitoring" >&2
+          exit 1
+        fi
+        exec /run.sh
+    depends_on: [prometheus]
+    ports:
+      - "127.0.0.1:${DORMEOW_GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+  backup-db:
+    image: postgres:17-alpine
+    profiles: [backup]
+    network_mode: none
+    logging:
+      driver: "none"
+    volumes:
+      - postgres-data:/snapshot:ro
+    environment:
+      LC_ALL: C
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["exit 1"]
+
+  backup-journal:
+    image: ${DORMEOW_BACKEND_IMAGE:-dormeow-backend:local}
+    profiles: [backup]
+    network_mode: none
+    logging:
+      driver: "none"
+    volumes:
+      - quote-journal:/var/lib/dormeow/quote-journal
+    entrypoint: ["python", "-m", "backend.app.quotes.snapshot"]
+
+networks:
+  app:
+  storage:
+    internal: true
+  monitoring:
+    internal: true
+  dashboard:
+
 volumes:
   postgres-data:
   quote-journal:
+  prometheus-data:
+  grafana-data:

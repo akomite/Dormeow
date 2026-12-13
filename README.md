@@ -107,7 +107,7 @@ npm run test:browser -- --quotes-live
 Сценарий создаёт тестовые аккаунты и покрывает создание, редактирование,
 удаление, права автора и создателя, цитату дня и фильтр по автору.
 
-## Локальный запуск
+## Локальный релиз
 
 Требуются Docker Engine и Docker Compose. Из корня репозитория скопируйте
 `.env.example` в `.env`, если своего файла ещё нет. Перед первым запуском задайте
@@ -115,22 +115,27 @@ npm run test:browser -- --quotes-live
 При использовании символов `$` и `#` в Compose dotenv задавайте значение в одинарных кавычках.
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose config --quiet
-docker compose run --build --rm backend python -m backend.app.quotes.cli init-new
+docker compose build
+# Следующая команда только для заведомо нового проекта с пустыми томами.
+docker compose run --no-build --rm backend python -m backend.app.quotes.cli init-new
 docker compose up -d --build
 docker compose ps -a
+curl.exe -i http://127.0.0.1:8000/
 curl.exe -i http://127.0.0.1:8000/health
 curl.exe -i http://127.0.0.1:8000/openapi.json
 docker compose down
 ```
 
-Команда `init-new` выполняется при первом запуске новой БД QUOTES или при
-переходе с PR-07, пока архив пуст и плановый выбор ещё не выполнялся. После
-инициализации сохраняйте volume журнала и при обычном запуске переходите к `up`.
+Запускайте `init-new` только перед первым запуском заведомо нового проекта.
+После инициализации сохраняйте том журнала и при обычном запуске переходите
+к `up`. Данные восстановленного или неизвестного происхождения требуют
+проверки по процедуре DEC-06.
 
-PostgreSQL работает одним контейнером без опубликованного порта. API слушает
-`127.0.0.1` на порту `DORMEOW_HTTP_PORT` и запускает один Uvicorn worker.
+SPA и API доступны через Nginx на `127.0.0.1:DORMEOW_HTTP_PORT`.
+Backend запускает один Uvicorn worker, а PostgreSQL работает одним
+контейнером без опубликованного порта.
 `GET /health` выполняет запрос во всех трёх БД с правами приложения.
 Ожидаемые ответы — HTTP 200 с `{"status":"ok"}` или HTTP 503 с
 `{"status":"unavailable"}`. `/openapi.json` доступен независимо от состояния БД.
@@ -140,6 +145,9 @@ Volume `postgres-data` сохраняется после `docker compose down`.
 и отдельные учётные записи приложения и миграций для каждой базы. На
 существующем volume скрипт повторно не запускается. Изменение паролей в
 `.env` требует соответствующего изменения ролей в PostgreSQL.
+
+Обновление, GHCR, запуск профиля `monitoring`, ежедневное копирование и
+изолированная проверка восстановления описаны в [руководстве по эксплуатации](docs/08_OPERATIONS.md).
 
 ## Миграции и диагностика
 
