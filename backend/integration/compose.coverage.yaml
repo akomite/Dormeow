@@ -1,0 +1,15 @@
+services:
+  migrate:
+    image: dormeow-backend:integration-migrate
+
+  backend:
+    build:
+      target: coverage
+    environment:
+      COVERAGE_PROCESS_START: /app/backend/coverage.ini
+      COVERAGE_FILE: /coverage/.coverage
+    volumes:
+      - coverage:/coverage
+
+volumes:
+  coverage:

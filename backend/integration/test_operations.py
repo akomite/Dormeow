@@ -211,4 +211,4 @@ def test_coherent_backup_restore_and_failure(stack, tmp_path, monkeypatch):
             assert client.get("/api/v1/quotes").json()["items"][0]["id"] == retained["id"]
     finally:
         assert restored.project.startswith("dormeow-test-")
-        restored.compose("down")
+        restored.down()

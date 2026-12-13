@@ -85,7 +85,7 @@ it('logs in with Enter, changes CSRF, refreshes approval and completes the profi
   await user.keyboard('{Enter}')
   expect(await screen.findByText('Заявка на рассмотрении')).toBeVisible()
   expect(api.calls.slice(1, 5).map(call => call.path)).toEqual([
-    '/api/v1/auth/csrf', '/api/v1/auth/login', '/api/v1/auth/csrf', mePath,
+    '/api/v1/auth/csrf', '/api/v1/auth/login', mePath, '/api/v1/auth/csrf',
   ])
   await user.click(screen.getByRole('button', { name: 'Проверить статус' }))
   expect(await screen.findByText('Заявка на рассмотрении')).toBeVisible()

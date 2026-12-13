@@ -81,6 +81,7 @@ class Client:
         self.user = user
         self.http = httpx.Client(base_url=ORIGIN, timeout=10, trust_env=False)
         self.record = record
+        self.csrf_token = None
 
     def call(self, label, method, path, *, data=None, headers=None, expected=200):
         started = monotonic()
@@ -94,17 +95,24 @@ class Client:
             if self.record is not None:
                 self.record.append((label, started, round((monotonic() - started) * 1000, 3), status))
         if response.status_code != expected:
+            if response.status_code in (401, 403):
+                # A new token is obtained only for the next intention.
+                self.csrf_token = None
             raise RequestError(f"{label}: {status}")
         return response.json() if expected != 204 else None
 
     def csrf(self):
-        token = self.call("auth.csrf", "GET", "/auth/csrf")["csrf_token"]
-        return {"Origin": ORIGIN, "X-CSRF-Token": token}
+        if self.csrf_token is None:
+            self.csrf_token = self.call("auth.csrf", "GET", "/auth/csrf")["csrf_token"]
+        return {"Origin": ORIGIN, "X-CSRF-Token": self.csrf_token}
 
     def login(self):
         user, password = self.user
-        return self.call("auth.login", "POST", "/auth/login",
-                         data={"login": user, "password": password}, headers=self.csrf())
+        try:
+            return self.call("auth.login", "POST", "/auth/login",
+                             data={"login": user, "password": password}, headers=self.csrf())
+        finally:
+            self.csrf_token = None
 
     def mutation(self, label, method, path, *, data=None, expected=200, finance=False):
         headers = self.csrf()

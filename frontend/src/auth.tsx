@@ -58,14 +58,9 @@ export function AuthForm({ register = false, passwordChanged, onLogin }: {
         await authApi.login({ login, password })
         onLogin?.()
         await client.cancelQueries({ queryKey: queryKeys.me })
-        // A successful login replaces the anonymous CSRF cookie with a session-bound token.
-        // Every later write obtains its own fresh token.
-        try {
-          await csrfToken()
-        } finally {
-          const session = await readSession()
-          setSession(client, session)
-        }
+        const session = await readSession()
+        setSession(client, session)
+        await csrfToken()
       }
     })
   }

@@ -39,6 +39,13 @@ class Stack:
             if line and not line.startswith("#"):
                 self.environment.pop(line.split("=", 1)[0], None)
         self.environment["DORMEOW_HTTP_PORT"] = "0"
+        coverage_dir = os.environ.get("DORMEOW_INTEGRATION_COVERAGE")
+        self.coverage_dir = Path(coverage_dir).resolve() / self.project if coverage_dir else None
+        if self.coverage_dir is not None:
+            self.environment["COMPOSE_FILE"] = os.pathsep.join(
+                ("compose.yaml", "backend/integration/compose.coverage.yaml")
+            )
+            self.environment["DORMEOW_BACKEND_IMAGE"] = "dormeow-backend:integration-coverage"
 
     def compose(
         self, *arguments: str, input_text: str | None = None, expected_exit: int = 0,
@@ -62,6 +69,15 @@ class Stack:
             "exec", "-T", "db", "psql", "-XAt", "-v", "ON_ERROR_STOP=1",
             "-U", "postgres", "-d", database, "-c", sql,
         )
+
+    def down(self) -> None:
+        try:
+            if self.coverage_dir is not None and self.compose("ps", "-a", "-q", "backend"):
+                self.compose("stop", "backend")
+                self.coverage_dir.mkdir(parents=True)
+                self.compose("cp", "backend:/coverage/.", str(self.coverage_dir))
+        finally:
+            self.compose("down")
 
     def assert_health(self, expected_status: int, expected_body: dict[str, str]) -> None:
         address = self.compose("port", "frontend", "8080")
@@ -95,7 +111,7 @@ def stack():
         project.assert_health(200, {"status": "ok"})
         yield project
     finally:
-        project.compose("down")
+        project.down()
 
 
 @pytest.mark.parametrize("module", MODULES)

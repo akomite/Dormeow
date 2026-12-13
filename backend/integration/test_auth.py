@@ -103,6 +103,25 @@ def error_code(response: httpx.Response, status: int) -> str:
     return error["code"]
 
 
+def test_csrf_reuse_is_limited_to_the_current_session(stack: Stack) -> None:
+    name, password = f"csrf-{uuid4().hex}", token_urlsafe(15)
+    with browser(stack) as client:
+        assert register(client, name, password).status_code == 201
+        guest = csrf_headers(client)
+        body = credentials(name, password)
+        assert client.post(f"{AUTH}/login", headers=guest, json=body).status_code == 200
+        first = csrf_headers(client)
+        assert csrf_headers(client) == first
+        assert error_code(client.post(f"{AUTH}/logout", headers=guest), 403) == "CSRF_INVALID"
+        assert client.post(f"{AUTH}/login", headers=first, json=body).status_code == 200
+        assert error_code(client.post(f"{AUTH}/logout", headers=first), 403) == "CSRF_INVALID"
+        assert client.get(f"{AUTH}/me").status_code == 200
+        second = csrf_headers(client)
+        assert second != first
+        assert client.post(f"{AUTH}/logout", headers=second).status_code == 204
+        assert error_code(client.post(f"{AUTH}/login", headers=second, json=body), 403) == "CSRF_INVALID"
+
+
 def test_concurrent_case_insensitive_registration(stack: Stack) -> None:
     name, password = f"race-{uuid4().hex}", token_urlsafe(15)
     ready = Barrier(2)

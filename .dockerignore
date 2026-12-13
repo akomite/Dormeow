@@ -3,6 +3,7 @@
 !backend/
 !backend/__init__.py
 !backend/requirements.lock
+!backend/coverage.ini
 !backend/app/
 !backend/app/**
 !backend/migrations/

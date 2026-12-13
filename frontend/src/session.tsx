@@ -1,7 +1,7 @@
 import { QueryCache, QueryClient, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Navigate, Outlet } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { ApiError, apiGet } from './shared/api/client'
+import { ApiError, apiGet, resetCsrfToken } from './shared/api/client'
 import { queryKeys } from './shared/api/query-keys'
 import type { components } from './shared/api/schema'
 import { Button, ErrorState, Skeleton } from './ui'
@@ -18,6 +18,7 @@ function isMe(key: readonly unknown[]) {
 
 export function setSession(client: QueryClient, next: Me | null) {
   const previous = client.getQueryData<Me | null>(queryKeys.me)
+  if (previous?.id !== next?.id) resetCsrfToken()
   if (previous?.id !== next?.id || !next || previous?.profile_completed !== next.profile_completed || previous?.status !== next.status) {
     client.removeQueries({ predicate: query => !isMe(query.queryKey) })
   }
@@ -68,6 +69,7 @@ export function useSession() {
       const next = await readSession(signal)
       const previous = client.getQueryData<Me | null>(queryKeys.me)
       if (!signal.aborted && previous?.id !== next?.id) {
+        resetCsrfToken()
         client.removeQueries({ predicate: query => !isMe(query.queryKey) })
       }
       return next
