@@ -119,7 +119,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose config --quiet
 docker compose build
 # Следующая команда только для заведомо нового проекта с пустыми томами.
-docker compose run --no-build --rm backend python -m backend.app.quotes.cli init-new
+docker compose run --rm backend python -m backend.app.quotes.cli init-new
 docker compose up -d --build
 docker compose ps -a
 curl.exe -i http://127.0.0.1:8000/
@@ -418,3 +418,7 @@ UUID перед commit. При потере исходной БД с неодн�
 ```powershell
 python -m pytest -v backend/integration/test_quotes.py backend/integration/test_quotes_recovery.py
 ```
+
+## Нагрузочное испытание и доказательства
+
+[REPORT.md](REPORT.md) содержит проверку десяти критериев курса. [Инструкция запуска](infra/load/README.md) описывает 12-минутный сценарий на отдельном Compose-стенде, а [отчёт об испытании](docs/09_LOAD_TEST_REPORT.md) содержит результаты и ограничения измерений.

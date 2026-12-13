@@ -52,7 +52,7 @@ docker image inspect ghcr.io/akomite/dormeow-backend:v0.1.0 --format '{{json .Co
 
 При необходимости выполните авторизацию в GHCR. Укажите оба имени образов в
 `DORMEOW_BACKEND_IMAGE`, `DORMEOW_FRONTEND_IMAGE` в `.env`. Для нового
-проекта запустите `docker compose run --no-build --rm backend python -m backend.app.quotes.cli init-new`
+проекта запустите `docker compose run --rm backend python -m backend.app.quotes.cli init-new`
 после загрузки backend-образа и затем `docker compose up -d --no-build --wait`.
 
 ## Мониторинг

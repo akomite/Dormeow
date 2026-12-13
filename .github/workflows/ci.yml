@@ -36,7 +36,7 @@ jobs:
       - name: Check installed dependencies
         run: ${{ matrix.python }} -m pip check
       - name: Lint Python
-        run: ${{ matrix.python }} -m ruff check backend infra/backup
+        run: ${{ matrix.python }} -m ruff check backend infra/backup infra/load
       - name: Run tests
         run: ${{ matrix.python }} -m pytest
   frontend:

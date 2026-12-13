@@ -1,0 +1,18 @@
+{
+    "archive_sha256":  "829f2f78dd1fa7fd9a89287f554f8757cd980a62f4abf79cd2e922d393e1b773",
+    "version":  "0.1.0",
+    "load_verified":  true,
+    "archive":  "dormeow-0.1.0-61939c38ee626a055a2a01490c5a1f9986dc28f4.tar",
+    "images":  [
+                   {
+                       "image_id":  "sha256:53482b0102c78977fd1a65f6e990621b31539273202cbdda6afa76fe5f50ee67",
+                       "name":  "dormeow-backend:0.1.0-sha-61939c38ee626a055a2a01490c5a1f9986dc28f4"
+                   },
+                   {
+                       "image_id":  "sha256:933e3b0ba77caf872e2aa5dbc9b3aeffeb2f2d9773f420bba0151900d806d4c7",
+                       "name":  "dormeow-frontend:0.1.0-sha-61939c38ee626a055a2a01490c5a1f9986dc28f4"
+                   }
+               ],
+    "revision":  "61939c38ee626a055a2a01490c5a1f9986dc28f4",
+    "archive_bytes":  100821504
+}
