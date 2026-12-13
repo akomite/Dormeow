@@ -17,6 +17,7 @@ from backend.app.finance.connections import (
 )
 from backend.app.finance.infrastructure import is_pair_member, notification_members
 from backend.app.shared.api_error import ApiError
+from backend.app.shared.infrastructure.metrics import WS_ACTIVE, WS_MESSAGES, WS_SEND
 
 WS_PATH = "/ws/v1/finance"
 router = APIRouter()
@@ -84,7 +85,13 @@ async def send(websocket: WebSocket, auth: AuthService, connection: Connection) 
         if connection.close_requested.done():
             return
         if member:
-            await websocket.send_json(event.payload())
+            try:
+                with WS_SEND.time():
+                    await websocket.send_json(event.payload())
+            except Exception:
+                WS_MESSAGES.labels("send_error").inc()
+                raise
+            WS_MESSAGES.labels("sent").inc()
 
 
 async def serve(
@@ -157,6 +164,7 @@ async def finance_websocket(websocket: WebSocket, auth: Auth) -> None:
         session.account.id, session.token_hash, session.expires_at
     )
     try:
-        await serve(websocket, auth, connection)
+        with WS_ACTIVE.track_inprogress():
+            await serve(websocket, auth, connection)
     finally:
         connections.remove(connection)

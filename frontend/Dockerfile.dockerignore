@@ -1,0 +1,16 @@
+**
+!frontend/
+frontend/**
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/src/
+!frontend/src/**
+frontend/src/test/
+frontend/src/test/**
+!infra/
+infra/**
+!infra/nginx/
+!infra/nginx/default.conf

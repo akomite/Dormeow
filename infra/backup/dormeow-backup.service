@@ -1,0 +1,11 @@
+[Unit]
+Description=Dormeow cold backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=dormeow
+WorkingDirectory=/srv/dormeow
+ExecStart=/usr/bin/python3 /srv/dormeow/infra/backup/backup.py snapshot --project dormeow --output /srv/dormeow-backups --version v0.1.0
+TimeoutStartSec=30min

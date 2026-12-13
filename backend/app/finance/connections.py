@@ -7,6 +7,8 @@ from uuid import UUID
 
 from anyio.to_thread import run_sync
 
+from backend.app.shared.infrastructure.metrics import WS_MESSAGES
+
 logger = logging.getLogger(__name__)
 CHECK_INTERVAL = 5.0
 OUTBOX_LIMIT = 100
@@ -44,6 +46,7 @@ class Connection:
         try:
             self.outbox.put_nowait(event)
         except asyncio.QueueFull:
+            WS_MESSAGES.labels("outbox_full").inc()
             self.stop(1013)
 
 
@@ -97,6 +100,7 @@ class FinanceConnections:
         try:
             self.pending.put_nowait(event)
         except asyncio.QueueFull:
+            WS_MESSAGES.labels("publish_full").inc()
             logger.warning("Finance WebSocket publication queue full")
 
     async def _dispatch(self) -> None:
@@ -105,6 +109,7 @@ class FinanceConnections:
             try:
                 members = await run_sync(self.members, event.pair_id)
             except Exception:
+                WS_MESSAGES.labels("routing_error").inc()
                 logger.error("Finance WebSocket routing lookup failed")
                 continue
             for user in members:

@@ -67,7 +67,7 @@ def administrator(stack: Stack) -> Administrator:
 
 def browser(stack: Stack) -> httpx.Client:
     return httpx.Client(
-        base_url=f"http://{stack.compose('port', 'backend', '8000')}", timeout=10
+        base_url=f"http://{stack.compose('port', 'frontend', '8080')}", timeout=10
     )
 
 

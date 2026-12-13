@@ -3,8 +3,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, Request, Response, status
+from fastapi import FastAPI, HTTPException, Request, Response, status
+from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, ConfigDict
 
 from backend.app.auth.lifecycle import auth_lifespan
@@ -15,6 +17,12 @@ from backend.app.finance.websocket import finance_ws_lifespan
 from backend.app.finance.websocket import router as finance_ws_router
 from backend.app.quotes.lifecycle import start_quotes
 from backend.app.quotes.presentation import router as quotes_router
+from backend.app.shared.infrastructure.metrics import (
+    READY,
+    REGISTRY,
+    can_scrape,
+    observe_http,
+)
 from backend.app.shared.infrastructure.readiness import databases_ready
 
 
@@ -26,6 +34,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Dormeow API", version="0.1.0", lifespan=lifespan)
+app.middleware("http")(observe_http)
 app.include_router(auth_router)
 app.include_router(profiles_router)
 app.include_router(finance_router)
@@ -55,8 +64,26 @@ class Health(BaseModel):
 )
 def health(request: Request, response: Response) -> Health:
     """Check connectivity to the AUTH, FINANCE, and QUOTES databases."""
-    quotes = getattr(request.app.state, "quotes_service", None)
-    if not databases_ready() or (quotes is not None and not quotes.is_ready()):
+    if not is_ready(request):
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         return Health(status="unavailable")
     return Health(status="ok")
+
+
+def is_ready(request: Request) -> bool:
+    quotes = getattr(request.app.state, "quotes_service", None)
+    return databases_ready() and (quotes is None or quotes.is_ready())
+
+
+@app.get(
+    "/metrics",
+    tags=["System"],
+    operation_id="metrics",
+    response_class=PlainTextResponse,
+    responses={404: {"description": "Metrics are private"}},
+)
+def metrics(request: Request) -> Response:
+    if not can_scrape(request):
+        raise HTTPException(status_code=404)
+    READY.set(int(is_ready(request)))
+    return Response(generate_latest(REGISTRY), headers={"Content-Type": CONTENT_TYPE_LATEST})
