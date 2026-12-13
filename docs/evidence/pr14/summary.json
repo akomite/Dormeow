@@ -1,0 +1,487 @@
+{
+  "revision": "61939c38ee626a055a2a01490c5a1f9986dc28f4",
+  "users": 20,
+  "users_with_steady_requests": 20,
+  "started_utc": "2026-12-13T15:34:46.367696+00:00",
+  "steady_start_utc": "2026-12-13T15:35:46.367696+00:00",
+  "steady_end_utc": "2026-12-13T15:45:46.367696+00:00",
+  "full_seconds": 720,
+  "ramp_seconds": 60,
+  "steady_seconds": 600,
+  "host": {
+    "os": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.10",
+    "logical_cpus": 12,
+    "docker": "29.8.2|12|8271974400"
+  },
+  "full": {
+    "all": {
+      "requests": 20166,
+      "rps": 28.008,
+      "errors": 563,
+      "error_percent": 2.792,
+      "statuses": {
+        "200": 18675,
+        "201": 785,
+        "204": 143,
+        "429": 563
+      },
+      "mean_ms": 11.567,
+      "p50_ms": 15.0,
+      "p95_ms": 31.0,
+      "max_ms": 375.0
+    },
+    "auth.csrf": {
+      "requests": 1929,
+      "rps": 2.679,
+      "errors": 563,
+      "error_percent": 29.186,
+      "statuses": {
+        "200": 1366,
+        "429": 563
+      },
+      "mean_ms": 3.579,
+      "p50_ms": 0.0,
+      "p95_ms": 16.0,
+      "max_ms": 31.0
+    },
+    "auth.login": {
+      "requests": 151,
+      "rps": 0.21,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 151
+      },
+      "mean_ms": 37.967,
+      "p50_ms": 31.0,
+      "p95_ms": 63.0,
+      "max_ms": 344.0
+    },
+    "auth.me": {
+      "requests": 2261,
+      "rps": 3.14,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 2261
+      },
+      "mean_ms": 6.865,
+      "p50_ms": 0.0,
+      "p95_ms": 16.0,
+      "max_ms": 62.0
+    },
+    "finance.cancel": {
+      "requests": 143,
+      "rps": 0.199,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 143
+      },
+      "mean_ms": 42.42,
+      "p50_ms": 47.0,
+      "p95_ms": 47.0,
+      "max_ms": 109.0
+    },
+    "finance.debt": {
+      "requests": 402,
+      "rps": 0.558,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "201": 402
+      },
+      "mean_ms": 40.948,
+      "p50_ms": 46.0,
+      "p95_ms": 47.0,
+      "max_ms": 234.0
+    },
+    "finance.operations": {
+      "requests": 1671,
+      "rps": 2.321,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 1671
+      },
+      "mean_ms": 12.001,
+      "p50_ms": 15.0,
+      "p95_ms": 16.0,
+      "max_ms": 47.0
+    },
+    "finance.pair": {
+      "requests": 1671,
+      "rps": 2.321,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 1671
+      },
+      "mean_ms": 10.574,
+      "p50_ms": 15.0,
+      "p95_ms": 16.0,
+      "max_ms": 63.0
+    },
+    "finance.pairs": {
+      "requests": 2253,
+      "rps": 3.129,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 2253
+      },
+      "mean_ms": 10.979,
+      "p50_ms": 15.0,
+      "p95_ms": 16.0,
+      "max_ms": 78.0
+    },
+    "finance.settle": {
+      "requests": 182,
+      "rps": 0.253,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "201": 182
+      },
+      "mean_ms": 44.159,
+      "p50_ms": 47.0,
+      "p95_ms": 47.0,
+      "max_ms": 375.0
+    },
+    "profile.detail": {
+      "requests": 2257,
+      "rps": 3.135,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 2257
+      },
+      "mean_ms": 8.505,
+      "p50_ms": 15.0,
+      "p95_ms": 16.0,
+      "max_ms": 62.0
+    },
+    "profile.users": {
+      "requests": 2259,
+      "rps": 3.138,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 2259
+      },
+      "mean_ms": 8.515,
+      "p50_ms": 15.0,
+      "p95_ms": 16.0,
+      "max_ms": 47.0
+    },
+    "quotes.archive": {
+      "requests": 2250,
+      "rps": 3.125,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 2250
+      },
+      "mean_ms": 14.668,
+      "p50_ms": 16.0,
+      "p95_ms": 31.0,
+      "max_ms": 94.0
+    },
+    "quotes.create": {
+      "requests": 201,
+      "rps": 0.279,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "201": 201
+      },
+      "mean_ms": 17.065,
+      "p50_ms": 16.0,
+      "p95_ms": 31.0,
+      "max_ms": 63.0
+    },
+    "quotes.daily": {
+      "requests": 2249,
+      "rps": 3.124,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 2249
+      },
+      "mean_ms": 13.328,
+      "p50_ms": 15.0,
+      "p95_ms": 31.0,
+      "max_ms": 141.0
+    },
+    "quotes.delete": {
+      "requests": 143,
+      "rps": 0.199,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "204": 143
+      },
+      "mean_ms": 31.238,
+      "p50_ms": 31.0,
+      "p95_ms": 47.0,
+      "max_ms": 78.0
+    },
+    "quotes.edit": {
+      "requests": 144,
+      "rps": 0.2,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 144
+      },
+      "mean_ms": 19.215,
+      "p50_ms": 16.0,
+      "p95_ms": 31.0,
+      "max_ms": 234.0
+    }
+  },
+  "steady": {
+    "all": {
+      "requests": 18170,
+      "rps": 30.283,
+      "errors": 532,
+      "error_percent": 2.928,
+      "statuses": {
+        "200": 16829,
+        "201": 681,
+        "204": 128,
+        "429": 532
+      },
+      "mean_ms": 11.561,
+      "p50_ms": 15.0,
+      "p95_ms": 31.0,
+      "max_ms": 375.0
+    },
+    "auth.csrf": {
+      "requests": 1713,
+      "rps": 2.855,
+      "errors": 532,
+      "error_percent": 31.057,
+      "statuses": {
+        "200": 1181,
+        "429": 532
+      },
+      "mean_ms": 3.511,
+      "p50_ms": 0.0,
+      "p95_ms": 16.0,
+      "max_ms": 16.0
+    },
+    "auth.login": {
+      "requests": 124,
+      "rps": 0.207,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 124
+      },
+      "mean_ms": 37.508,
+      "p50_ms": 31.0,
+      "p95_ms": 47.0,
+      "max_ms": 344.0
+    },
+    "auth.me": {
+      "requests": 2036,
+      "rps": 3.393,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 2036
+      },
+      "mean_ms": 7.016,
+      "p50_ms": 0.0,
+      "p95_ms": 16.0,
+      "max_ms": 62.0
+    },
+    "finance.cancel": {
+      "requests": 120,
+      "rps": 0.2,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 120
+      },
+      "mean_ms": 42.858,
+      "p50_ms": 47.0,
+      "p95_ms": 47.0,
+      "max_ms": 109.0
+    },
+    "finance.debt": {
+      "requests": 345,
+      "rps": 0.575,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "201": 345
+      },
+      "mean_ms": 41.235,
+      "p50_ms": 46.0,
+      "p95_ms": 47.0,
+      "max_ms": 234.0
+    },
+    "finance.operations": {
+      "requests": 1528,
+      "rps": 2.547,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 1528
+      },
+      "mean_ms": 12.054,
+      "p50_ms": 15.0,
+      "p95_ms": 16.0,
+      "max_ms": 47.0
+    },
+    "finance.pair": {
+      "requests": 1528,
+      "rps": 2.547,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 1528
+      },
+      "mean_ms": 10.653,
+      "p50_ms": 15.0,
+      "p95_ms": 16.0,
+      "max_ms": 63.0
+    },
+    "finance.pairs": {
+      "requests": 2037,
+      "rps": 3.395,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 2037
+      },
+      "mean_ms": 10.941,
+      "p50_ms": 15.0,
+      "p95_ms": 16.0,
+      "max_ms": 78.0
+    },
+    "finance.settle": {
+      "requests": 157,
+      "rps": 0.262,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "201": 157
+      },
+      "mean_ms": 44.732,
+      "p50_ms": 47.0,
+      "p95_ms": 47.0,
+      "max_ms": 375.0
+    },
+    "profile.detail": {
+      "requests": 2038,
+      "rps": 3.397,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 2038
+      },
+      "mean_ms": 8.631,
+      "p50_ms": 15.0,
+      "p95_ms": 16.0,
+      "max_ms": 62.0
+    },
+    "profile.users": {
+      "requests": 2036,
+      "rps": 3.393,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 2036
+      },
+      "mean_ms": 8.583,
+      "p50_ms": 15.0,
+      "p95_ms": 16.0,
+      "max_ms": 47.0
+    },
+    "quotes.archive": {
+      "requests": 2036,
+      "rps": 3.393,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 2036
+      },
+      "mean_ms": 14.669,
+      "p50_ms": 16.0,
+      "p95_ms": 31.0,
+      "max_ms": 94.0
+    },
+    "quotes.create": {
+      "requests": 179,
+      "rps": 0.298,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "201": 179
+      },
+      "mean_ms": 17.162,
+      "p50_ms": 16.0,
+      "p95_ms": 32.0,
+      "max_ms": 63.0
+    },
+    "quotes.daily": {
+      "requests": 2037,
+      "rps": 3.395,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 2037
+      },
+      "mean_ms": 13.383,
+      "p50_ms": 15.0,
+      "p95_ms": 31.0,
+      "max_ms": 141.0
+    },
+    "quotes.delete": {
+      "requests": 128,
+      "rps": 0.213,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "204": 128
+      },
+      "mean_ms": 30.883,
+      "p50_ms": 31.0,
+      "p95_ms": 47.0,
+      "max_ms": 78.0
+    },
+    "quotes.edit": {
+      "requests": 128,
+      "rps": 0.213,
+      "errors": 0,
+      "error_percent": 0.0,
+      "statuses": {
+        "200": 128
+      },
+      "mean_ms": 19.664,
+      "p50_ms": 16.0,
+      "p95_ms": 31.0,
+      "max_ms": 234.0
+    }
+  },
+  "steady_rest_without_login": {
+    "requests": 18046,
+    "rps": 30.077,
+    "errors": 532,
+    "error_percent": 2.948,
+    "statuses": {
+      "200": 16705,
+      "201": 681,
+      "204": 128,
+      "429": 532
+    },
+    "mean_ms": 11.383,
+    "p50_ms": 15.0,
+    "p95_ms": 31.0,
+    "max_ms": 375.0
+  }
+}

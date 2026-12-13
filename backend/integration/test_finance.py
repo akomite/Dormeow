@@ -90,6 +90,27 @@ def receipt(response, status=201):
     return body
 
 
+def test_idempotency_is_scoped_to_actor_and_command_and_preserves_privacy(stack: Stack) -> None:
+    aid, a = member(stack, "Key owner")
+    bid, b = member(stack, "Key peer")
+    _, outsider = member(stack, "Key outsider")
+    with closing(a), closing(b), closing(outsider):
+        key = uuid4()
+        original = receipt(debt(a, bid, 250, key=key))
+        pair = original["pair_id"]
+        assert error_code(
+            settlement(outsider, pair, "1", "250", key=key), 404,
+        ) == "RESOURCE_NOT_FOUND"
+        assert get_pair(a, pair)["version"] == "1"
+        assert receipt(debt(a, bid, 250, key=key)) == original
+        assert receipt(debt(b, aid, 50, key=key))["version"] == "2"
+        assert get_pair(a, pair)["balance"] == "200"
+        paid = receipt(settlement(a, pair, "2", "200", key=key))
+        assert receipt(settlement(a, pair, "2", "200", key=key)) == paid
+        assert error_code(settlement(a, pair, "2", "199", key=key), 409) == "IDEMPOTENCY_CONFLICT"
+        assert get_pair(a, pair)["version"] == "3"
+
+
 def test_amount_signs_pagination_and_private_history(stack: Stack) -> None:
     aid, a = member(stack, "Alpha")
     bid, b = member(stack, "Beta")

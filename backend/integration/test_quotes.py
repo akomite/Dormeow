@@ -66,6 +66,23 @@ def schedule(stack: Stack, now: datetime, *, exit_code=0):
     )
 
 
+def test_rejected_quote_deletion_preserves_daily_and_journal(stack: Stack) -> None:
+    aid, creator = member(stack, "Deletion creator")
+    bid, author = member(stack, "Deletion author")
+    with closing(creator), closing(author):
+        item = created(add(creator, bid, "Synthetic deletion protection"))
+        path = f"{QUOTES}/{item['id']}"
+        before = stack.compose("exec", "-T", "backend", "sha256sum", "/var/lib/dormeow/quote-journal/head")
+        assert error_code(author.delete(path, headers=csrf_headers(creator)), 403) == "CSRF_INVALID"
+        assert daily(creator)["id"] == item["id"]
+        assert stack.compose(
+            "exec", "-T", "backend", "sha256sum", "/var/lib/dormeow/quote-journal/head",
+        ) == before
+        assert remove(author, item["id"]).status_code == 204
+        assert error_code(creator.get(path), 404) == "RESOURCE_NOT_FOUND"
+        assert remove(creator, item["id"]).status_code == 404
+
+
 def test_quotes_http_contract_and_rights(stack: Stack) -> None:
     aid, a = member(stack, "Quote Creator")
     bid, b = member(stack, "Quote Author")

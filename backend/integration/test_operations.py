@@ -114,6 +114,9 @@ def restore_into_new_project(project, source):
 
 
 def test_coherent_backup_restore_and_failure(stack, tmp_path, monkeypatch):
+    if stack.coverage_dir is not None:
+        for key in ("COMPOSE_FILE", "DORMEOW_BACKEND_IMAGE"):
+            monkeypatch.setenv(key, stack.environment[key])
     root = tmp_path / "sets"
     args = Namespace(
         output=root, env_file=ROOT / ".env.example", project=stack.project, version="test-pr13",
@@ -211,4 +214,4 @@ def test_coherent_backup_restore_and_failure(stack, tmp_path, monkeypatch):
             assert client.get("/api/v1/quotes").json()["items"][0]["id"] == retained["id"]
     finally:
         assert restored.project.startswith("dormeow-test-")
-        restored.compose("down")
+        restored.down()

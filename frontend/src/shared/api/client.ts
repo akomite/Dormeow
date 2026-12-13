@@ -59,13 +59,40 @@ async function request(url: string, init: RequestInit) {
   })
   if (!response.ok) {
     const result: unknown = await response.json().catch(() => undefined)
-    throw new ApiError(response.status, isApiErrorResponse(result) ? result.error : undefined)
+    const details = isApiErrorResponse(result) ? result.error : undefined
+    if (response.status === 401 || details?.code === 'CSRF_INVALID') resetCsrfToken()
+    throw new ApiError(response.status, details)
   }
   return response.status === 204 ? undefined : await response.json() as unknown
 }
 
+let csrfRequest: Promise<string> | undefined
+let sessionRevision = 0
+const sessionChannel = typeof window.BroadcastChannel === 'function'
+  ? new window.BroadcastChannel('dormeow-session')
+  : undefined
+
+export function resetCsrfToken() {
+  sessionRevision += 1
+  csrfRequest = undefined
+}
+
+sessionChannel?.addEventListener('message', resetCsrfToken)
+
 export async function csrfToken(signal?: AbortSignal) {
-  return (await apiGet('/api/v1/auth/csrf', { signal })).csrf_token
+  signal?.throwIfAborted()
+  const revision = sessionRevision
+  const pending = csrfRequest ??= apiGet('/api/v1/auth/csrf').then(body => body.csrf_token)
+  let token: string
+  try {
+    token = await pending
+  } catch (error) {
+    if (csrfRequest === pending) csrfRequest = undefined
+    throw error
+  }
+  signal?.throwIfAborted()
+  if (revision !== sessionRevision) throw new DOMException('Session changed', 'AbortError')
+  return token
 }
 
 type Body<Name extends keyof operations> = NonNullable<operations[Name]['requestBody']> extends
@@ -80,11 +107,20 @@ async function write(path: string, method: 'POST' | 'PUT', data?: object) {
   })
 }
 
+async function changeSession(path: string, data?: object) {
+  try {
+    return await write(path, 'POST', data)
+  } finally {
+    resetCsrfToken()
+    sessionChannel?.postMessage('changed')
+  }
+}
+
 export const authApi = {
   register: (data: Body<'register'>) => write('/api/v1/auth/register', 'POST', data),
-  login: (data: Body<'login'>) => write('/api/v1/auth/login', 'POST', data),
-  logout: () => write('/api/v1/auth/logout', 'POST'),
-  changePassword: (data: Body<'changePassword'>) => write('/api/v1/auth/change-password', 'POST', data),
+  login: (data: Body<'login'>) => changeSession('/api/v1/auth/login', data),
+  logout: () => changeSession('/api/v1/auth/logout'),
+  changePassword: (data: Body<'changePassword'>) => changeSession('/api/v1/auth/change-password', data),
   profile: (data: components['schemas']['ProfileInput']) => write('/api/v1/profiles/me', 'PUT', data),
 }
 

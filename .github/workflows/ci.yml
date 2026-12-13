@@ -36,7 +36,7 @@ jobs:
       - name: Check installed dependencies
         run: ${{ matrix.python }} -m pip check
       - name: Lint Python
-        run: ${{ matrix.python }} -m ruff check backend infra/backup
+        run: ${{ matrix.python }} -m ruff check backend infra/backup infra/load
       - name: Run tests
         run: ${{ matrix.python }} -m pytest
   frontend:
@@ -83,7 +83,28 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install -r backend/requirements.lock
+          .venv/bin/python -m pip install coverage==7.12.0
       - name: Validate Compose configuration
         run: docker compose --env-file .env.example --profile monitoring --profile backup config --quiet
-      - name: Run release stack integration tests
-        run: .venv/bin/python -m pytest -v backend/integration
+      - name: Run unit and Compose tests with separate coverage
+        run: |
+          mkdir -p coverage/{unit,integration,combined}
+          COVERAGE_FILE=coverage/unit/.coverage .venv/bin/python -m coverage run --rcfile=backend/coverage.ini -m pytest
+          DORMEOW_INTEGRATION_COVERAGE=coverage/containers .venv/bin/python -m pytest -v backend/integration
+      - name: Report coverage and enforce 80% over backend/app
+        run: |
+          export COVERAGE_RCFILE=backend/coverage.ini
+          COVERAGE_FILE=coverage/unit/.coverage .venv/bin/python -m coverage combine coverage/unit
+          COVERAGE_FILE=coverage/unit/.coverage .venv/bin/python -m coverage json -o coverage/unit.json
+          COVERAGE_FILE=coverage/integration/.coverage .venv/bin/python -m coverage combine coverage/containers/*
+          COVERAGE_FILE=coverage/integration/.coverage .venv/bin/python -m coverage report --precision=2
+          COVERAGE_FILE=coverage/integration/.coverage .venv/bin/python -m coverage json -o coverage/integration.json
+          COVERAGE_FILE=coverage/combined/.coverage .venv/bin/python -m coverage combine coverage/unit/.coverage coverage/integration/.coverage
+          COVERAGE_FILE=coverage/combined/.coverage .venv/bin/python -m coverage json -o coverage/combined.json
+          COVERAGE_FILE=coverage/combined/.coverage .venv/bin/python -m coverage report --precision=2 --fail-under=80
+      - name: Upload backend coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: coverage/*.json
