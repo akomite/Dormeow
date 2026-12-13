@@ -105,8 +105,13 @@ def error_code(response: httpx.Response, status: int) -> str:
 
 def test_csrf_reuse_is_limited_to_the_current_session(stack: Stack) -> None:
     name, password = f"csrf-{uuid4().hex}", token_urlsafe(15)
+    stack.compose(
+        "exec", "-T", "backend", "python", "-c",
+        "import json, sys; from backend.app.auth.infrastructure import get_auth_service; "
+        "name, password = json.load(sys.stdin); get_auth_service().register(name, password, password)",
+        input_text=json.dumps([name, password]),
+    )
     with browser(stack) as client:
-        assert register(client, name, password).status_code == 201
         guest = csrf_headers(client)
         body = credentials(name, password)
         assert client.post(f"{AUTH}/login", headers=guest, json=body).status_code == 200
