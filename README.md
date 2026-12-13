@@ -10,9 +10,15 @@ npm ci
 npm run dev
 ```
 
-Откройте http://127.0.0.1:5173. Каркас запускается без backend. Vite проксирует
-`/api` и `/assets/avatars` на `127.0.0.1:8000` для локальной разработки с backend.
-Экраны бизнес-функций подготовлены как маршруты. Настройки языка и темы хранятся в браузере.
+Откройте http://127.0.0.1:5173. Вход, регистрация, профиль и каталог используют
+локальный backend. Перед запуском Compose задайте в его окружении
+`AUTH_ALLOWED_ORIGIN=http://127.0.0.1:5173`. Vite проксирует `/api` и
+`/assets/avatars` на `http://127.0.0.1:8000`. Для другого порта задайте
+`DORMEOW_FRONTEND_BACKEND` в окружении процесса Vite.
+После регистрации пользователь явно входит в аккаунт. Оператор одобряет заявку
+через AUTH CLI, после чего пользователь проверяет статус и заполняет профиль.
+Язык и тема хранятся в браузере. Экраны расчётов и общего цитатника подготовлены
+для следующих этапов.
 Для публикации статической сборки настройте возврат `index.html` для маршрутов
 интерфейса и прокси API на том же origin.
 
@@ -29,6 +35,35 @@ npm run generate:api
 После сборки можно выполнить `npm run test:browser`. Укажите путь к Edge или Chromium
 в `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` либо установите Chromium через `npx playwright-core install chromium`.
 Сочетания цветов и пороги описаны в [отчёте доступности](frontend/ACCESSIBILITY.md).
+
+Для браузерной проверки с реальным API запустите отдельный тестовый Compose
+из корня. Пример для PowerShell с демонстрационной конфигурацией и случайным
+ключом CSRF:
+
+```powershell
+$env:DORMEOW_HTTP_PORT = "8010"
+$env:AUTH_ALLOWED_ORIGIN = "http://127.0.0.1:4173"
+$env:AUTH_CSRF_SECRET = [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")
+docker compose --env-file .env.example -p dormeow-pr10 run --build --rm backend python -m backend.app.quotes.cli init-new
+docker compose --env-file .env.example -p dormeow-pr10 up -d --wait
+docker compose --env-file .env.example -p dormeow-pr10 exec backend python -m backend.app.auth.cli bootstrap-admin pr10_operator
+```
+
+Выполните `bootstrap-admin` один раз для нового тестового тома. Задайте
+`DORMEOW_PR10_TEST_ADMIN_PASSWORD` в окружении процесса теста с паролем
+этого тестового оператора, затем из `frontend/` выполните:
+
+```powershell
+$env:DORMEOW_FRONTEND_BACKEND = "http://127.0.0.1:8010"
+npm run build
+npm run test:browser -- --live
+```
+
+Тест создаёт синтетические аккаунты и цитату в отдельном проекте Compose.
+При повторном запуске сразу после прогона лимит регистраций может вернуть 429.
+В этом случае дождитесь окончания окна или перезапустите только тестовый backend
+командой `docker compose --env-file .env.example -p dormeow-pr10 restart backend`.
+Из корня остановите проект командой `docker compose --env-file .env.example -p dormeow-pr10 down`.
 
 ## Локальный запуск
 

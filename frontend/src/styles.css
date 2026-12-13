@@ -1,7 +1,7 @@
 @import './tokens.css';
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--background); color: var(--text); font: 1.25rem/1.5 'Nunito Variable', sans-serif; }
+body { margin: 0; background: var(--background); color: var(--text); font: 1.25rem/1.5 'Nunito Variable', sans-serif; overflow-wrap: anywhere; }
 a { color: var(--link); text-underline-offset: .18em; }
 button, input { font: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
@@ -58,6 +58,40 @@ dialog::backdrop { background: rgb(33 29 27 / 65%); }
 dialog h2 { margin-bottom: 1.25rem; }
 .skeleton { min-height: 3rem; border-radius: .875rem; background: var(--tint); }
 .toast { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1.25rem; padding: .75rem; border: 1px solid var(--border); border-radius: .875rem; background: var(--surface); }
+.form-card { display: grid; gap: 1.25rem; max-inline-size: 34rem; margin-inline: auto; }
+.form-card h1, .person-heading h1 { margin: 0; }
+.form-card > a { justify-self: start; }
+.guest-shell .topbar { justify-content: flex-end; min-height: 4rem; border: 0; }
+.guest-form { max-inline-size: 26rem; }
+.guest-form h1, .guest-form > a { justify-self: center; text-align: center; }
+.auth-brand { display: grid; justify-items: center; font-size: 2rem; font-weight: 800; }
+.auth-brand img { width: 4rem; height: 4rem; filter: var(--brand-filter); }
+.form-card .field input, .directory input { min-height: 3.25rem; border-radius: 1rem; }
+.form-card button[type='submit'] { min-height: 3.5rem; border-radius: 1rem; }
+.stack { display: grid; gap: 1rem; min-inline-size: 0; }
+fieldset.stack, fieldset.avatar-picker { border: 0; margin: 0; padding: 0; }
+.stack > [role='alert'], .form-card [role='alert'] { color: var(--danger); }
+.password { position: relative; min-inline-size: 0; }
+.password.reveal input { padding-inline-end: 3.75rem; }
+.password.reveal > .button { position: absolute; inset: calc(1.5em + .625rem) .25rem auto auto; border: 0; min-height: 44px; }
+.address-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.avatar-options { display: flex; flex-wrap: wrap; gap: .75rem; }
+.avatar-option { display: flex; align-items: center; gap: .25rem; cursor: pointer; min-height: 44px; }
+.avatar-option input { accent-color: var(--indicator); }
+.avatar, .avatar-option img { flex: 0 0 auto; width: 3.25rem; height: 3.25rem; background: var(--tint); border-radius: 50%; }
+.avatar { display: inline-grid; place-items: center; overflow: hidden; font-weight: 800; }
+.avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.directory { max-width: 54rem; }
+.people-list { display: grid; gap: .75rem; padding: 0; margin: 0; list-style: none; }
+.person-link { display: flex; gap: .875rem; align-items: center; padding: .875rem; border: 1px solid var(--border); border-radius: 1.125rem; background: var(--surface); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.person-link:hover { background: var(--tint); }
+.person-link strong { min-width: 0; flex: 1; }
+.person-link svg { flex-shrink: 0; }
+.person-heading { display: flex; align-items: center; gap: .875rem; overflow-wrap: anywhere; }
+.contact-card dl, .contact-card dd, blockquote { margin: 0; overflow-wrap: anywhere; }
+.contact-card dl { display: grid; gap: .75rem; }
+.contact-card dt { color: var(--secondary); font-size: 1rem; }
+.contact-card [role='status']:empty { position: absolute; }
 
 @media (min-width: 58rem) {
   .shell:not(.standalone) { --gutter: 3rem; grid-template-columns: 254px minmax(0, 1fr); grid-template-rows: auto 1fr; }
