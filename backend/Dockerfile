@@ -17,7 +17,7 @@ COPY alembic.ini alembic.ini
 
 USER dormeow
 EXPOSE 8000
-CMD ["python", "-m", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log", "--ws", "websockets", "--ws-ping-interval", "20", "--ws-ping-timeout", "20"]
+CMD ["python", "-m", "uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log", "--no-proxy-headers", "--ws", "websockets", "--ws-ping-interval", "20", "--ws-ping-timeout", "20"]
 
 FROM runtime AS coverage
 USER root

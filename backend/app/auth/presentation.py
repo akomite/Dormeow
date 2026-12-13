@@ -298,6 +298,8 @@ def client_ip(request: Request) -> str:
 
 def require_csrf(request: Request) -> None:
     config = settings(request)
+    if config.secure_cookies and request.url.scheme != "https":
+        raise AuthError("CSRF_INVALID")
     config.check_origin(request.headers.getlist("origin"))
     config.verify_csrf(
         request.headers.getlist("x-csrf-token"),
