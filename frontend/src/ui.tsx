@@ -44,13 +44,14 @@ export function Dialog({ open, title, onClose, children }: {
   </dialog>
 }
 
-export function ConfirmDialog({ open, title, action, onClose, onConfirm }: {
-  open: boolean; title: string; action: string; onClose: () => void; onConfirm: () => void
+export function ConfirmDialog({ open, title, action, dismiss, onClose, onConfirm, children }: {
+  open: boolean; title: string; action: string; dismiss?: string; onClose: () => void; onConfirm: () => void; children?: ReactNode
 }) {
   const { t } = useTranslation()
   return <Dialog open={open} title={title} onClose={onClose}>
+    {children}
     <div className="actions">
-      <Button onClick={onClose} className="secondary">{t('cancel')}</Button>
+      <Button onClick={onClose} className="secondary">{dismiss ?? t('cancel')}</Button>
       <Button onClick={onConfirm}>{action}</Button>
     </div>
   </Dialog>

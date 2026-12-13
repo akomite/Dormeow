@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright-core'
 import { liveIdentity } from './live-identity.mjs'
+import { liveFinance } from './live-finance.mjs'
 
 const origin = 'http://127.0.0.1:4173'
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'], { stdio: 'inherit' })
@@ -20,10 +21,14 @@ try {
   if (process.argv.includes('--live')) {
     await liveIdentity({ browser, origin })
   }
+  if (process.argv.includes('--finance-live')) {
+    await liveFinance({ browser, origin })
+  }
   let session = {
     id: '12345678-1234-4123-8123-000000000000', login: 'smoke', status: 'ACTIVE',
     profile_completed: true, profile: null,
   }
+  await page.routeWebSocket('**/ws/v1/finance', () => {})
   await page.route('**/api/v1/**', route => {
     const url = new URL(route.request().url())
     if (url.pathname.endsWith('/auth/me')) {
@@ -32,6 +37,7 @@ try {
       })
     }
     if (url.pathname.endsWith('/avatars') || url.pathname.endsWith('/users')) return route.fulfill({ json: [] })
+    if (url.pathname.endsWith('/finance/pairs')) return route.fulfill({ json: { items: [], next_cursor: null } })
     throw new Error('Unexpected smoke request: ' + url.pathname)
   })
   for (const [width, height] of [[320, 700], [390, 844], [768, 900], [1024, 900], [1440, 900]]) {
@@ -78,7 +84,7 @@ try {
   assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')
 
   await page.setViewportSize({ width: 320, height: 700 })
-  for (const path of ['/', '/settings', '/people', '/profile/setup', '/login', '/register']) {
+  for (const path of ['/', '/settings', '/people', '/finance', '/finance/new', '/profile/setup', '/login', '/register']) {
     if (path === '/profile/setup') session = { ...session, profile_completed: false }
     if (path === '/login') session = null
     await page.goto(origin + path)

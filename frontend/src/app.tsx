@@ -2,13 +2,16 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { House, Languages, Moon, Quote, Settings, Users, Wallet } from 'lucide-react'
 import { I18nextProvider, useTranslation } from 'react-i18next'
-import { Link, NavLink, Outlet, Route, Routes, useLocation, useParams } from 'react-router'
+import { Link, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
 import { createI18n, readPreference, savePreference, type Message } from './i18n'
 import { Button, ConfirmDialog, ErrorState, StatusPanel, Toast } from './ui'
 import { AuthForm, Logout, PasswordSettings, Pending } from './auth'
 import { People, Person } from './people'
 import { Avatar, ProfileForm } from './profiles'
 import { createAppQueryClient, SessionGuard, useSession } from './session'
+import { FinanceProvider } from './finance/state'
+import { FinanceLayout } from './finance/controls'
+import { FinanceList, HistoryScreen, NewDebt, SettlementScreen } from './finance/screens'
 import cat from './assets/cat.svg'
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -103,12 +106,11 @@ function Home() {
   </>
 }
 
-function Placeholder({ title, resource, action }: {
-  title: Message; resource?: 'pairId'; action?: { to: string; label: Message }
+function Placeholder({ title, action }: {
+  title: Message; action?: { to: string; label: Message }
 }) {
   const { t } = useTranslation()
-  const params = useParams()
-  return <div data-resource-id={resource ? params[resource] : undefined}>
+  return <div>
     <h1>{t(title)}</h1>
     <StatusPanel title={t('unavailable')}>
       {action && <Link to={action.to}>{t(action.label)}</Link>}
@@ -179,14 +181,17 @@ export function App() {
         <Route path="profile/setup" element={<ProfileForm key="setup" />} />
       </Route>
     </Route>
-    <Route element={<SessionGuard allow="complete" />}>
+    <Route element={<FinanceProvider><SessionGuard allow="complete" /></FinanceProvider>}>
       <Route element={<Shell dark={dark} toggleTheme={toggleTheme} />}>
         <Route index element={<Home />} />
         <Route path="people" element={<People />} />
         <Route path="people/:userId" element={<Person />} />
-        <Route path="finance" element={<Placeholder title="finance" action={{ to: '/finance/new', label: 'newDebt' }} />} />
-        <Route path="finance/:pairId" element={<Placeholder title="pair" resource="pairId" />} />
-        <Route path="finance/new" element={<Placeholder title="newDebt" />} />
+        <Route path="finance" element={<FinanceLayout />}>
+          <Route index element={<FinanceList />} />
+          <Route path="new" element={<NewDebt />} />
+          <Route path=":pairId" element={<HistoryScreen />} />
+          <Route path=":pairId/settle" element={<SettlementScreen />} />
+        </Route>
         <Route path="quotes" element={<Placeholder title="quotes" action={{ to: '/quotes/new', label: 'newQuote' }} />} />
         <Route path="quotes/new" element={<Placeholder title="newQuote" />} />
         <Route path="settings" element={<SettingsPage dark={dark} toggleTheme={toggleTheme} onReset={() => { setDark(false); void i18n.changeLanguage('ru') }} />} />

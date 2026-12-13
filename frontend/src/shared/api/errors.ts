@@ -9,6 +9,9 @@ export function errorMessage(error: unknown): Message {
     case 'CSRF_INVALID': return 'csrfInvalid'
     case 'ACCOUNT_PENDING': return 'approvalRequired'
     case 'PROFILE_REQUIRED': return 'profileRequired'
+    case 'FINANCE_STATE_CHANGED': return 'financeStateChanged'
+    case 'OPERATION_NOT_CANCELLABLE': return 'operationNotCancellable'
+    case 'ZERO_BALANCE': return 'noBalance'
   }
   switch (error.status) {
     case 401: return 'sessionEnded'
