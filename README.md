@@ -422,3 +422,24 @@ python -m pytest -v backend/integration/test_quotes.py backend/integration/test_
 ## Нагрузочное испытание и доказательства
 
 [REPORT.md](REPORT.md) содержит проверку десяти критериев курса. [Инструкция запуска](infra/load/README.md) описывает 12-минутный сценарий на отдельном Compose-стенде, а [отчёт об испытании](docs/09_LOAD_TEST_REPORT.md) содержит результаты и ограничения измерений.
+
+### Покрытие backend
+
+Из корня репозитория в Bash с Python 3.12 и запущенным Docker. Для каждого запуска команда создаёт новый каталог результатов.
+
+```bash
+python -m pip install -r backend/requirements.lock coverage==7.12.0
+out=$(mktemp -d)
+mkdir -p "$out"/{unit,integration,combined}
+export COVERAGE_RCFILE=backend/coverage.ini
+COVERAGE_FILE="$out/unit/.coverage" python -m coverage run -m pytest
+DORMEOW_INTEGRATION_COVERAGE="$out/containers" python -m pytest -v backend/integration
+COVERAGE_FILE="$out/unit/.coverage" python -m coverage combine "$out/unit"
+COVERAGE_FILE="$out/unit/.coverage" python -m coverage report --precision=2
+COVERAGE_FILE="$out/integration/.coverage" python -m coverage combine "$out"/containers/*
+COVERAGE_FILE="$out/integration/.coverage" python -m coverage report --precision=2
+COVERAGE_FILE="$out/combined/.coverage" python -m coverage combine "$out/unit/.coverage" "$out/integration/.coverage"
+COVERAGE_FILE="$out/combined/.coverage" python -m coverage report --precision=2 --fail-under=80
+```
+
+Unit-покрытие и покрытие из контейнеров выводятся отдельно. Порог CI применяется к объединению исполненных строк всех файлов `backend/app`. Для интеграционных тестов Compose использует отдельную цель сборки с Coverage.py. Отдельный том на тестовый проект сохраняет данные между перезапусками backend. При штатной остановке Uvicorn Coverage.py сохраняет последние данные, которые pytest копирует до удаления контейнера. CI публикует три JSON-отчёта в артефакте `backend-coverage`.
