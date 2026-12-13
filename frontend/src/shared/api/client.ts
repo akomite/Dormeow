@@ -1,4 +1,4 @@
-import type { components, paths } from './schema'
+import type { components, operations, paths } from './schema'
 
 type GetPath = {
   [Path in keyof paths]: paths[Path]['get'] extends undefined ? never : Path
@@ -48,14 +48,42 @@ export async function apiGet<Path extends GetPath>(
     if (value !== undefined && value !== null) search.set(key, String(value))
   }
   const query = search.size ? '?' + search.toString() : ''
-  const response = await fetch(pathname + query, {
+  return await request(pathname + query, { signal: options?.signal }) as GetBody<Path>
+}
+
+async function request(url: string, init: RequestInit) {
+  const response = await fetch(url, {
+    ...init,
     credentials: 'include',
-    headers: { Accept: 'application/json' },
-    signal: options?.signal,
+    headers: { Accept: 'application/json', ...init.headers },
   })
   if (!response.ok) {
     const result: unknown = await response.json().catch(() => undefined)
     throw new ApiError(response.status, isApiErrorResponse(result) ? result.error : undefined)
   }
-  return await response.json() as GetBody<Path>
+  return response.status === 204 ? undefined : await response.json() as unknown
+}
+
+export async function csrfToken() {
+  return (await apiGet('/api/v1/auth/csrf')).csrf_token
+}
+
+type Body<Name extends keyof operations> = NonNullable<operations[Name]['requestBody']> extends
+  { content: { 'application/json': infer Data } } ? Data : never
+
+async function write(path: string, method: 'POST' | 'PUT', data?: object) {
+  const csrf = await csrfToken()
+  return request(path, {
+    method,
+    headers: { 'X-CSRF-Token': csrf, ...(data && { 'Content-Type': 'application/json' }) },
+    body: data && JSON.stringify(data),
+  })
+}
+
+export const authApi = {
+  register: (data: Body<'register'>) => write('/api/v1/auth/register', 'POST', data),
+  login: (data: Body<'login'>) => write('/api/v1/auth/login', 'POST', data),
+  logout: () => write('/api/v1/auth/logout', 'POST'),
+  changePassword: (data: Body<'changePassword'>) => write('/api/v1/auth/change-password', 'POST', data),
+  profile: (data: components['schemas']['ProfileInput']) => write('/api/v1/profiles/me', 'PUT', data),
 }

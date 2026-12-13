@@ -1,15 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { House, Languages, Moon, Quote, Settings, Users, Wallet } from 'lucide-react'
 import { I18nextProvider, useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, Route, Routes, useLocation, useParams } from 'react-router'
 import { createI18n, readPreference, savePreference, type Message } from './i18n'
 import { Button, ConfirmDialog, ErrorState, StatusPanel, Toast } from './ui'
+import { AuthForm, Logout, PasswordSettings, Pending } from './auth'
+import { People, Person } from './people'
+import { Avatar, ProfileForm } from './profiles'
+import { createAppQueryClient, SessionGuard, useSession } from './session'
 import cat from './assets/cat.svg'
 
 export function Providers({ children }: { children: ReactNode }) {
   const [i18n] = useState(() => createI18n())
-  const [client] = useState(() => new QueryClient())
+  const [client] = useState(createAppQueryClient)
   return <I18nextProvider i18n={i18n}><QueryClientProvider client={client}>
     {children}
   </QueryClientProvider></I18nextProvider>
@@ -43,17 +47,18 @@ function Shell({ standalone = false, dark, toggleTheme }: {
 }) {
   const { t, i18n } = useTranslation()
   const location = useLocation()
+  const guestForm = location.pathname === '/login' || location.pathname === '/register'
   useEffect(() => {
     if (location.key !== 'default') {
       document.getElementById('content')?.focus()
       window.scrollTo(0, 0)
     }
   }, [location.key])
-  return <div className={standalone ? 'shell standalone' : 'shell'}>
+  return <div className={standalone ? (guestForm ? 'shell standalone guest-shell' : 'shell standalone') : 'shell'}>
     <a className="skip" href="#content">{t('skip')}</a>
     {!standalone && <aside className="sidebar"><Brand /><Navigation /></aside>}
     <header className="topbar">
-      <div className="top-brand"><Brand /></div>
+      {!guestForm && <div className="top-brand"><Brand /></div>}
       <div className="controls">
         <Button className="icon-button" onClick={() => void i18n.changeLanguage(i18n.language === 'ru' ? 'en' : 'ru')}
           title={t('language')} aria-label={t('language')}>
@@ -75,8 +80,10 @@ function Shell({ standalone = false, dark, toggleTheme }: {
 
 function Home() {
   const { t } = useTranslation()
+  const location = useLocation()
   return <>
     <h1 className="home-heading">{t('home')}</h1>
+    {location.state?.notice === 'saved' && <p role="status">{t('saved')}</p>}
     <div className="home-panels">
       <section className="panel daily">
         <h2>{t('daily')}</h2>
@@ -97,7 +104,7 @@ function Home() {
 }
 
 function Placeholder({ title, resource, action }: {
-  title: Message; resource?: 'userId' | 'pairId'; action?: { to: string; label: Message }
+  title: Message; resource?: 'pairId'; action?: { to: string; label: Message }
 }) {
   const { t } = useTranslation()
   const params = useParams()
@@ -109,17 +116,31 @@ function Placeholder({ title, resource, action }: {
   </div>
 }
 
-function SettingsPage({ onReset }: { onReset: () => void }) {
-  const { t } = useTranslation()
+function SettingsPage({ onReset, dark, toggleTheme }: { onReset: () => void; dark: boolean; toggleTheme: () => void }) {
+  const { t, i18n } = useTranslation()
+  const { data } = useSession()
+  const location = useLocation()
   const [open, setOpen] = useState(false)
   const [reset, setReset] = useState(false)
-  return <>
+  return <div className="form-card">
     <h1>{t('settings')}</h1>
-    <Button className="secondary" onClick={() => setOpen(true)}>{t('reset')}</Button>
+    {location.state?.notice === 'saved' && <p role="status">{t('saved')}</p>}
+    {data?.profile && <div className="person-heading">
+      <Avatar avatarKey={data.profile.avatar_key} name={data.profile.display_name} />
+      <strong>{data.profile.display_name}</strong>
+    </div>}
+    <div className="stack">
+      <Link className="button secondary" to="/settings/profile">{t('editProfile')}</Link>
+      <Link className="button secondary" to="/settings/password">{t('changePassword')}</Link>
+      <Button className="secondary" onClick={() => void i18n.changeLanguage(i18n.language === 'ru' ? 'en' : 'ru')}>{t('language')}</Button>
+      <Button className="secondary" aria-pressed={dark} onClick={toggleTheme}>{t('theme')}</Button>
+      <Button className="secondary" onClick={() => setOpen(true)}>{t('reset')}</Button>
+      <Logout />
+    </div>
     <ConfirmDialog open={open} title={t('confirmReset')} action={t('reset')}
       onClose={() => setOpen(false)} onConfirm={() => { setOpen(false); onReset(); setReset(true) }} />
     <Toast message={reset ? t('resetSuccess') : ''} onDismiss={() => setReset(false)} />
-  </>
+  </div>
 }
 
 function NotFound() {
@@ -129,6 +150,7 @@ function NotFound() {
 
 export function App() {
   const { i18n } = useTranslation()
+  const [passwordChanged, setPasswordChanged] = useState(false)
   const [dark, setDark] = useState(() => {
     const saved = readPreference('theme')
     return saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -146,22 +168,32 @@ export function App() {
   const toggleTheme = () => setDark(value => !value)
   return <Routes>
     <Route element={<Shell standalone dark={dark} toggleTheme={toggleTheme} />}>
-      <Route path="login" element={<Placeholder title="login" action={{ to: '/register', label: 'register' }} />} />
-      <Route path="register" element={<Placeholder title="register" action={{ to: '/login', label: 'login' }} />} />
-      <Route path="pending" element={<Placeholder title="pending" />} />
-      <Route path="profile/setup" element={<Placeholder title="setup" />} />
+      <Route element={<SessionGuard allow="guest" />}>
+        <Route path="login" element={<AuthForm key="login" passwordChanged={passwordChanged} onLogin={() => setPasswordChanged(false)} />} />
+        <Route path="register" element={<AuthForm key="register" register />} />
+      </Route>
+      <Route element={<SessionGuard allow="pending" />}>
+        <Route path="pending" element={<Pending />} />
+      </Route>
+      <Route element={<SessionGuard allow="setup" />}>
+        <Route path="profile/setup" element={<ProfileForm key="setup" />} />
+      </Route>
     </Route>
-    <Route element={<Shell dark={dark} toggleTheme={toggleTheme} />}>
-      <Route index element={<Home />} />
-      <Route path="people" element={<Placeholder title="people" />} />
-      <Route path="people/:userId" element={<Placeholder title="person" resource="userId" />} />
-      <Route path="finance" element={<Placeholder title="finance" action={{ to: '/finance/new', label: 'newDebt' }} />} />
-      <Route path="finance/:pairId" element={<Placeholder title="pair" resource="pairId" />} />
-      <Route path="finance/new" element={<Placeholder title="newDebt" />} />
-      <Route path="quotes" element={<Placeholder title="quotes" action={{ to: '/quotes/new', label: 'newQuote' }} />} />
-      <Route path="quotes/new" element={<Placeholder title="newQuote" />} />
-      <Route path="settings" element={<SettingsPage onReset={() => { setDark(false); void i18n.changeLanguage('ru') }} />} />
-      <Route path="*" element={<NotFound />} />
+    <Route element={<SessionGuard allow="complete" />}>
+      <Route element={<Shell dark={dark} toggleTheme={toggleTheme} />}>
+        <Route index element={<Home />} />
+        <Route path="people" element={<People />} />
+        <Route path="people/:userId" element={<Person />} />
+        <Route path="finance" element={<Placeholder title="finance" action={{ to: '/finance/new', label: 'newDebt' }} />} />
+        <Route path="finance/:pairId" element={<Placeholder title="pair" resource="pairId" />} />
+        <Route path="finance/new" element={<Placeholder title="newDebt" />} />
+        <Route path="quotes" element={<Placeholder title="quotes" action={{ to: '/quotes/new', label: 'newQuote' }} />} />
+        <Route path="quotes/new" element={<Placeholder title="newQuote" />} />
+        <Route path="settings" element={<SettingsPage dark={dark} toggleTheme={toggleTheme} onReset={() => { setDark(false); void i18n.changeLanguage('ru') }} />} />
+        <Route path="settings/profile" element={<ProfileForm key="edit" edit />} />
+        <Route path="settings/password" element={<PasswordSettings onChanged={() => setPasswordChanged(true)} />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
     </Route>
   </Routes>
 }
