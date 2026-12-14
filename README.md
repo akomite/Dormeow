@@ -149,6 +149,44 @@ Volume `postgres-data` сохраняется после `docker compose down`.
 Обновление, GHCR, запуск профиля `monitoring`, ежедневное копирование и
 изолированная проверка восстановления описаны в [руководстве по эксплуатации](docs/08_OPERATIONS.md).
 
+### HTTPS через Tailscale Serve
+
+1. На хосте Docker подключите Tailscale к своему tailnet и включите HTTPS-сертификаты в его настройках. Подключите телефон к тому же tailnet и проверьте, что правила доступа разрешают ему HTTPS к хосту.
+2. Проверьте существующий маршрут командой `tailscale serve status`. Для новой настройки опубликуйте корневой маршрут локального Nginx:
+
+   ```powershell
+   tailscale serve --bg --https=443 http://127.0.0.1:8000
+   tailscale serve status
+   ```
+
+   Адрес, указанный в выводе Serve, используйте в браузере и в `.env`. Например:
+
+   ```dotenv
+   DORMEOW_HTTP_PORT=8000
+   AUTH_ALLOWED_ORIGIN=https://example-host.example-tailnet.ts.net
+   AUTH_CSRF_SECRET=<ваш-случайный-секрет>
+   ```
+
+   Укажите origin целиком, без пути или завершающего слеша. Для нового секрета используйте `openssl rand -hex 32` и сохраните результат только в локальном `.env`. Если HTTPS-секрет уже настроен, сохраняйте его при обновлении. Оставьте существующие пароли и тома PostgreSQL и журнала.
+
+3. Из того же каталога и с тем же именем Compose-проекта, где работает экземпляр, примените конфигурацию:
+
+   ```powershell
+   docker compose config --quiet
+   docker compose up -d --build --wait
+   docker compose ps
+   ```
+
+   Serve завершает TLS и пересылает HTTP только на loopback. Nginx сохраняет внешнюю схему, а backend принимает её только от контейнера `frontend` и для хоста из `AUTH_ALLOWED_ORIGIN`. Схема WSS проверяется при upgrade. Сессионная и гостевая CSRF-cookie на HTTPS имеют флаги `Secure` и `HttpOnly`. Ограничения частоты используют адрес непосредственного соединения с backend.
+
+4. С устройства в tailnet проверьте `/health` (200) и `/metrics` (404). На тестовых аккаунтах проверьте регистрацию, одобрение через AUTH CLI, вход и заполнение профиля. Откройте FINANCE у обоих участников и создайте долг. В инструментах разработчика соединение `wss://…/ws/v1/finance` должно получить 101, а у второго участника изменение должно появиться автоматически. В QUOTES создайте цитату и проверьте её в архиве и в блоке цитаты дня.
+
+Serve публикует только Nginx и делает его доступным внутри tailnet. Используйте Serve для этого маршрута, с правами доступа tailnet. Backend и PostgreSQL остаются без опубликованных портов, Grafana привязана к loopback, а Prometheus собирает `/metrics` по внутренней сети. Сохраните привязку Nginx к `127.0.0.1`: она ограничивает доступ к HTTP-входу Serve процессами доверенного хоста. [Документация Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve)
+
+Для локального режима верните `AUTH_ALLOWED_ORIGIN=http://127.0.0.1:8000` и примените `docker compose up -d --wait`. Один экземпляр принимает один точный Origin. Если маршрут Serve создавался только для Dormeow, отключите его командой `tailscale serve --https=443 off`.
+
+Автоматическая проверка HTTPS и WSS через локальный TLS-прокси с заголовками Serve включена в Compose CI. Для отдельного запуска с Docker и OpenSSL в `PATH` используйте `python -m pytest -v backend/integration/test_https.py`.
+
 ## Миграции и диагностика
 
 При старте Compose ждёт готовности PostgreSQL по TCP. Сервис `migrate` применяет

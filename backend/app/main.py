@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from os import environ
 from pathlib import Path
 from typing import Literal
 
@@ -23,6 +24,7 @@ from backend.app.shared.infrastructure.metrics import (
     can_scrape,
     observe_http,
 )
+from backend.app.shared.infrastructure.proxy import TrustedProxyScheme
 from backend.app.shared.infrastructure.readiness import databases_ready
 
 
@@ -35,6 +37,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Dormeow API", version="0.1.0", lifespan=lifespan)
 app.middleware("http")(observe_http)
+app.add_middleware(
+    TrustedProxyScheme,
+    peer=environ.get("DORMEOW_PROXY_PEER", ""),
+    origin=environ.get("AUTH_ALLOWED_ORIGIN", ""),
+)
 app.include_router(auth_router)
 app.include_router(profiles_router)
 app.include_router(finance_router)

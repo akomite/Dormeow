@@ -60,6 +60,7 @@ services:
       AUTH_ALLOWED_ORIGIN: ${AUTH_ALLOWED_ORIGIN:-http://127.0.0.1:8000}
       AUTH_CSRF_SECRET: ${AUTH_CSRF_SECRET:-}
       AUTH_LOGIN_IP_LIMIT: ${AUTH_LOGIN_IP_LIMIT:-30}
+      DORMEOW_PROXY_PEER: frontend
       DORMEOW_METRICS_PEER: prometheus
     volumes:
       - quote-journal:/var/lib/dormeow/quote-journal
